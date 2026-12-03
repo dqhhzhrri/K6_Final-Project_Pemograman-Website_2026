@@ -1,10 +1,12 @@
 # [Nama Aplikasi Web Anda]
 
-Deskripsi singkat mengenai aplikasi web yang dibangun (contoh: Aplikasi Sistem Informasi Peminjaman Alat Laboratorium berbasis web untuk mengelola inventaris dan proses pengajuan peminjaman secara terintegrasi).
+KostKu / KostPay adalah aplikasi web manajemen sewa kamar kos, penagihan bulanan, dan verifikasi pembayaran berbasis React serta backend Express dengan arsitektur penyimpanan data terpisah antara PostgreSQL (Prisma ORM) dan Supabase Storage. Database utama digunakan untuk pemanggilan data terstruktur, relasi kamar–penghuni–tagihan–pembayaran, serta pelaporan, sedangkan Supabase Storage dimanfaatkan untuk menyimpan berkas/data penting seperti file KTP, bukti pembayaran (maksimal 5 gambar dengan validasi ukuran), serta data pendukung seperti nama lengkap, email, dan nomor telepon.
+
+Melalui alur kerja yang mencakup autentikasi peran penghuni dan pemilik/admin, pemilihan metode pembayaran (QRIS statis, transfer bank, e-wallet/tunai sesuai kesepakatan alur), unggah bukti pembayaran, verifikasi oleh pemilik (Konfirmasi atau Tolak), hingga pembaruan status dan laporan bulanan terfilter, sistem menjaga konsistensi data lewat aturan bisnis dan transaksi basis data yang aman.
 
 **Mata Kuliah:** Pemrograman Web (ET234305) - Semester 3  
 **Departemen:** Teknologi Informasi, Institut Teknologi Sepuluh Nopember (ITS)  
-**Kelompok:** [Nomor/Nama Kelompok]
+**Kelompok:** Kelompok 6
 
 ---
 
