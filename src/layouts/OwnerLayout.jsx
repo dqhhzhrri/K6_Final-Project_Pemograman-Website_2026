@@ -1,26 +1,26 @@
 import { NavLink, Outlet } from "react-router-dom";
-import { Bell, User } from "lucide-react";
+import { RiNotification4Line, RiUserLine } from "@remixicon/react";
 
 export default function OwnerLayout() {
     return (
         <div>
             <header className="owner-navbar">
                 <div className="navbar-left">
-                    <NavLink to="/owner/dashboard" className={navbar-brand}>
+                    <NavLink to="/owner/dashboard" className="navbar-brand">
                       KostKu
                     </NavLink>
                     <nav className="navbar-links">
                         <NavLink
-                          to="owner/dashboard"
+                          to="/owner/dashboard"
                           className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
                         >
                           Dashboard
                         </NavLink>
                         <NavLink
-                          to="owner/keuangan"
+                          to="/owner/keuangan"
                           className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
                         >
-                          Keuaganan
+                          Keuangan
                         </NavLink>
                         <NavLink
                           to="/owner/verifikasi"
@@ -32,10 +32,10 @@ export default function OwnerLayout() {
                 </div>
                 <div className="navbar-right">
                     <button type="button" className="icon-btn" aria-label="Notifikasi">
-                        <Bell size={22} strokeWidth={1.9} />
+                        <RiNotification4Line size={22} color="rgba(34,37,42,1)" />
                     </button>
                     <button type="button" className="icon-btn" aria-label="Profil Pemilik">
-                        <User size={22} strokeWidth={1.9} />
+                        <RiUserLine size={22} color="rgba(34,37,42,1)" />
                     </button>
                 </div>
             </header>

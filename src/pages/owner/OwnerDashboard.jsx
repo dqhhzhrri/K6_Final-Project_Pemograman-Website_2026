@@ -135,6 +135,7 @@ export default function OwnerDashboard() {
                   alt={tenant.name}
                   className="tenant-avatar"
                 />
+                <hr className="tenant-divider" />
                 <div className="tenant-info">
                   <div className="tenant-name">{tenant.name}</div>
                   <div className="tenant-meta">{tenant.room}</div>
