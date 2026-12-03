@@ -1,16 +1,19 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 
 :root {
+  --font-heading: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --bg-page: #F5F3EE;
   --bg-card: #F9F8F5;
-  --bg-header: #FAF9F6;
+  --bg-header: #F7F6F2;
   --bg-soft-blue: #EBF1F6;
   --bg-pill-neutral: #EAECEF;
-  --text-primary: #1F2937;
-  --text-secondary: #4B5563;
+  --text-primary: #14171E;
+  --text-secondary: #47484C;
   --text-muted: #6B7280;
-  --accent-dark: #222831;
+  --accent-dark: #22252A;
   --border-subtle: #E2E0D8;
+  --border-navbar: #B5B3AC;
   --badge-green-bg: #E6F0EA;
   --badge-green-text: #1E4620;
   --badge-red-bg: #F9E6E6;
@@ -27,15 +30,32 @@
 body {
   background-color: var(--bg-page);
   color: var(--text-primary);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   line-height: 1.5;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-heading);
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
 }
 
 /* === NAVBAR === */
 .owner-navbar {
   background-color: var(--bg-header);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-navbar);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
   padding: 0 2.5rem;
   height: 68px;
   display: flex;
@@ -53,9 +73,10 @@ body {
 }
 
 .navbar-brand {
+  font-family: var(--font-heading);
   font-size: 1.65rem;
-  font-weight: 700;
-  color: var(--text-primary);
+  font-weight: 600;
+  color: #0D1216;
   text-decoration: none;
   letter-spacing: -0.02em;
 }
@@ -67,10 +88,11 @@ body {
 }
 
 .nav-link {
+  font-family: var(--font-body);
   text-decoration: none;
   font-size: 0.98rem;
   font-weight: 500;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   padding: 0.35rem 0.25rem;
   border-bottom: 2.5px solid transparent;
   transition: color 0.15s ease, border-color 0.15s ease;
@@ -95,7 +117,7 @@ body {
 .icon-btn {
   background: transparent;
   border: none;
-  color: var(--text-primary);
+  color: #0B0A08;
   cursor: pointer;
   padding: 0.4rem;
   border-radius: 50%;
@@ -117,6 +139,7 @@ body {
 }
 
 .section-heading {
+  font-family: var(--font-heading);
   font-size: 1.35rem;
   font-weight: 700;
   color: var(--text-primary);
@@ -147,6 +170,7 @@ body {
 }
 
 .summary-value {
+  font-family: var(--font-heading);
   font-size: 1.75rem;
   font-weight: 700;
   color: var(--text-primary);
@@ -195,6 +219,7 @@ body {
 }
 
 .quick-access-header {
+  font-family: var(--font-heading);
   background-color: var(--accent-dark);
   color: #FFFFFF;
   padding: 1.1rem 1.4rem;
@@ -256,19 +281,22 @@ body {
 }
 
 .room-card {
-  padding: 1.5rem 1rem;
+  padding: 2rem 1rem;
+  min-height: 225px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   text-align: center;
-  gap: 0.6rem;
+  gap: 1.1rem;
 }
 
 .room-letter {
-  font-size: 3rem;
+  font-family: var(--font-heading);
+  font-size: 3.25rem;
   font-weight: 700;
   color: var(--text-primary);
-  line-height: 1.1;
+  line-height: 1;
 }
 
 .room-tenant-name {
@@ -316,21 +344,28 @@ body {
 }
 
 .tenant-card {
-  padding: 1.35rem 1.15rem;
+  padding: 1.5rem 1.15rem 1.35rem;
+  min-height: 280px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 1.1rem;
+  justify-content: flex-start;
+  gap: 0.9rem;
 }
 
 .tenant-avatar {
-  width: 66px;
-  height: 66px;
+  width: 74px;
+  height: 74px;
   border-radius: 50%;
   object-fit: cover;
   align-self: center;
   background-color: var(--bg-pill-neutral);
   border: 2px solid var(--border-subtle);
+}
+
+.tenant-divider {
+  border: none;
+  border-top: 1px solid #E2E1DD;
+  margin: 0.2rem -0.35rem 0;
 }
 
 .tenant-info {
@@ -351,6 +386,8 @@ body {
 }
 
 .tenant-footer {
+  margin-top: auto;
+  padding-top: 1.25rem;
   display: flex;
   justify-content: center;
 }
