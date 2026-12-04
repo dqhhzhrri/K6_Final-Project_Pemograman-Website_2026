@@ -12,12 +12,17 @@
   --text-secondary: #47484C;
   --text-muted: #6B7280;
   --accent-dark: #22252A;
+  --border-card: #22252A;
   --border-subtle: #E2E0D8;
   --border-navbar: #B5B3AC;
   --badge-green-bg: #E6F0EA;
   --badge-green-text: #1E4620;
   --badge-red-bg: #F9E6E6;
   --badge-red-text: #7F1D1D;
+  --badge-yellow-bg: #FFF4D6;
+  --badge-yellow-text: #8A5A00;
+  --radius-card: 18px;
+  --radius-sm: 12px;
   --shadow-card: 0 4px 14px rgba(31, 41, 55, 0.07);
 }
 
@@ -149,8 +154,8 @@ select {
 /* === CARD BASE === */
 .kost-card {
   background-color: var(--bg-card);
-  border: 1px solid rgba(226, 224, 216, 0.8);
-  border-radius: 14px;
+  border: 2px solid var(--border-card);
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
 
@@ -416,3 +421,66 @@ select {
     grid-template-columns: 1fr;
   }
 }
+
+/* === BUTTON === */
+.k-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.95rem;
+  line-height: 1;
+  padding: 0.8rem 1.4rem;
+  border-radius: 999px;
+  border: 2px solid var(--accent-dark);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+.k-btn:focus-visible {
+  outline: 3px solid var(--accent-dark);
+  outline-offset: 3px;
+}
+.k-btn--primary {
+  background: var(--accent-dark);
+  color: #fff;
+}
+.k-btn--primary:hover:not(:disabled) {
+  background: #3a3e45;
+}
+.k-btn--outline {
+  background: var(--bg-card);
+  color: var(--accent-dark);
+}
+.k-btn--outline:hover:not(:disabled) {
+  background: var(--accent-dark);
+  color: #fff;
+}
+.k-btn--sm {
+  font-size: 0.85rem;
+  padding: 0.55rem 1rem;
+}
+.k-btn--block {
+  width: 100%;
+}
+.k-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* === STATUS BADGE === */
+.k-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.85rem;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.k-badge--success { background: var(--badge-green-bg); color: var(--badge-green-text); }
+.k-badge--warning { background: var(--badge-yellow-bg); color: var(--badge-yellow-text); }
+.k-badge--danger  { background: var(--badge-red-bg);  color: var(--badge-red-text); }
