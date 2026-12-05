@@ -4,26 +4,8 @@ import OwnerLayout from './layouts/OwnerLayout';
 import Login from './pages/auth/Login';
 import OwnerDashboard from './pages/owner/OwnerDashboard';
 import ProtectedRoute from './components/common/ProtectedRoute';
-import Button from './components/common/Button';
-import { logout } from './services/authService';
-
-function TenantPlaceholder() {
-  return (
-    <div style={{ padding: '2rem' }}>
-      <h2>Dashboard Penghuni (segera dibuat)</h2>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => {
-          logout();
-          window.location.href = '/login';
-        }}
-      >
-        Keluar
-      </Button>
-    </div>
-  );
-}
+import TenantLayout from './layouts/TenantLayout';
+import TenantDashboard from './pages/tenant/TenantDashboard';
 
 function App() {
   return (
@@ -34,10 +16,12 @@ function App() {
           <Route path="/login" element={<Login />} />
         </Route>
 
-        <Route path="/tenant" element={<ProtectedRoute role="tenant" />}>
+      <Route path="/tenant" element={<ProtectedRoute role="tenant" />}>
+        <Route element={<TenantLayout />}>
           <Route index element={<Navigate to="dashboard" replace />} />
-          <Route path="dashboard" element={<TenantPlaceholder />} />
+          <Route path="dashboard" element={<TenantDashboard />} />
         </Route>
+      </Route>
 
         <Route path="/owner" element={<OwnerLayout />}>
           <Route path="dashboard" element={<OwnerDashboard />} />
