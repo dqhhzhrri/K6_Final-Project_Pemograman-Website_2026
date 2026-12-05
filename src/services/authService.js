@@ -27,7 +27,8 @@ const USERS = [
 export const DEMO_ACCOUNTS = USERS.map(({ role, email, password }) => ({ role, email, password }));
 
 export function getRentInfo(user, today = new Date()) {
-  const start = new Date(user.rentStart);
+  const [y, m, d] = user.rentStart.split('-').map(Number);
+const start = new Date(y, m - 1, d);
   const end = new Date(start);
   end.setMonth(end.getMonth() + user.rentMonths);
   const daysLeft = Math.max(0, Math.ceil((end - today) / 86400000));
