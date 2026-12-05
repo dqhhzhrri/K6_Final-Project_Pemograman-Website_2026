@@ -1,12 +1,44 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import AuthLayout from './layouts/AuthLayout';
 import OwnerLayout from './layouts/OwnerLayout';
+import Login from './pages/auth/Login';
 import OwnerDashboard from './pages/owner/OwnerDashboard';
+import ProtectedRoute from './components/common/ProtectedRoute';
+import Button from './components/common/Button';
+import { logout } from './services/authService';
+
+function TenantPlaceholder() {
+  return (
+    <div style={{ padding: '2rem' }}>
+      <h2>Dashboard Penghuni (segera dibuat)</h2>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          logout();
+          window.location.href = '/login';
+        }}
+      >
+        Keluar
+      </Button>
+    </div>
+  );
+}
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Navigate to="/owner/dashboard" replace />} />
+        <Route path="/" element={<Navigate to="/login" replace />} />
+        <Route element={<AuthLayout />}>
+          <Route path="/login" element={<Login />} />
+        </Route>
+
+        <Route path="/tenant" element={<ProtectedRoute role="tenant" />}>
+          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route path="dashboard" element={<TenantPlaceholder />} />
+        </Route>
+
         <Route path="/owner" element={<OwnerLayout />}>
           <Route path="dashboard" element={<OwnerDashboard />} />
           <Route
