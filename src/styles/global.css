@@ -1263,3 +1263,93 @@ select {
     grid-template-columns: 1fr;
   }
 }
+
+/* === CAROUSEL HORIZONTAL DAFTAR KAMAR & PENGHUNI === */
+.section-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 2rem 0 1rem;
+}
+
+.section-header-row .section-heading {
+  margin: 0;
+}
+
+.carousel-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.carousel-arrow-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-card);
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.carousel-arrow-btn:hover {
+  background-color: var(--accent-dark);
+  color: #FFFFFF;
+}
+
+.horizontal-scroll-row {
+  display: flex;
+  gap: 1.25rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
+  padding: 0.25rem 0.15rem 0.85rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-navbar) transparent;
+}
+
+.horizontal-scroll-row::-webkit-scrollbar {
+  height: 7px;
+}
+
+.horizontal-scroll-row::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.horizontal-scroll-row::-webkit-scrollbar-thumb {
+  background-color: var(--border-navbar);
+  border-radius: 999px;
+}
+
+.horizontal-scroll-row .room-card,
+.horizontal-scroll-row .tenant-card {
+  flex: 0 0 calc((100% - 5rem) / 5);
+  min-width: 195px;
+  scroll-snap-align: start;
+}
+
+.room-price-meta {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+@media (max-width: 1024px) {
+  .horizontal-scroll-row .room-card,
+  .horizontal-scroll-row .tenant-card {
+    flex: 0 0 calc((100% - 2.5rem) / 3);
+    min-width: 190px;
+  }
+}
+
+@media (max-width: 640px) {
+  .horizontal-scroll-row .room-card,
+  .horizontal-scroll-row .tenant-card {
+    flex: 0 0 225px;
+  }
+}
