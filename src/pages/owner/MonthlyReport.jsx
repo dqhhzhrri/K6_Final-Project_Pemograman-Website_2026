@@ -1,4 +1,5 @@
 import SummaryCard from '../../components/owner/SummaryCard';
+import FinanceCharts from '../../components/owner/FinanceCharts';
 
 export default function MonthlyReport() {
   return (
@@ -22,6 +23,8 @@ export default function MonthlyReport() {
           onDetailClick={() => {}}
         />
       </section>
+
+      <FinanceCharts />
     </div>
   );
 }
