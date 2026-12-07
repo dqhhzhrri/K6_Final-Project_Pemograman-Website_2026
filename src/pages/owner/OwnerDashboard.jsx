@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { RiArrowLeftSLine, RiArrowRightSLine } from '@remixicon/react';
 import SummaryCard from '../../components/owner/SummaryCard';
@@ -14,15 +14,31 @@ function formatRupiah(amount) {
   return `Rp ${new Intl.NumberFormat('id-ID').format(amount)}`;
 }
 
+function formatRealtimeDate(date) {
+  const weekday = new Intl.DateTimeFormat('id-ID', { weekday: 'long' }).format(date);
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = new Intl.DateTimeFormat('id-ID', { month: 'long' }).format(date);
+  const year = date.getFullYear();
+  return `${weekday}, ${day} ${month} ${year}`;
+}
+
 export default function OwnerDashboard() {
   const navigate = useNavigate();
   const location = useLocation();
 
+  const [now, setNow] = useState(() => new Date());
   const [rooms, setRooms] = useState(() => getRooms());
   const [tenants, setTenants] = useState(() => getTenants());
   const [selection, setSelection] = useState(null);
   const [actionMessage, setActionMessage] = useState('');
   const [bannerClosed, setBannerClosed] = useState(false);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(new Date());
+    }, 30000);
+    return () => clearInterval(timer);
+  }, []);
 
   const roomsScrollRef = useRef(null);
   const tenantsScrollRef = useRef(null);
@@ -98,7 +114,7 @@ export default function OwnerDashboard() {
           <div className="quick-access-body">
             <div className="greeting-text">
               <div>Halo, Pemilik Kostku</div>
-              <div>Selasa, 01 Desember 2026</div>
+              <div>{formatRealtimeDate(now)}</div>
             </div>
 
             <div className="quick-actions-list">
