@@ -2,7 +2,13 @@ import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { RiArrowLeftSLine, RiArrowRightSLine } from '@remixicon/react';
 import SummaryCard from '../../components/owner/SummaryCard';
-import { getRooms, getTenants } from '../../services/tenantService';
+import DashboardDetailModal from '../../components/owner/DashboardDetailModal';
+import {
+  deleteRoom,
+  deleteTenant,
+  getRooms,
+  getTenants,
+} from '../../services/tenantService';
 
 function formatRupiah(amount) {
   return `Rp ${new Intl.NumberFormat('id-ID').format(amount)}`;
@@ -11,13 +17,16 @@ function formatRupiah(amount) {
 export default function OwnerDashboard() {
   const navigate = useNavigate();
   const location = useLocation();
+
+  const [rooms, setRooms] = useState(() => getRooms());
+  const [tenants, setTenants] = useState(() => getTenants());
+  const [selection, setSelection] = useState(null);
+  const [actionMessage, setActionMessage] = useState('');
   const [bannerClosed, setBannerClosed] = useState(false);
 
   const roomsScrollRef = useRef(null);
   const tenantsScrollRef = useRef(null);
 
-  const rooms = getRooms();
-  const tenants = getTenants();
   const occupiedCount = rooms.filter((r) => r.status === 'Terisi').length;
   const emptyCount = rooms.length - occupiedCount;
 
@@ -25,13 +34,13 @@ export default function OwnerDashboard() {
   const addedRoom = location.state?.addedRoom;
   const addedRoomCode = location.state?.addedRoomCode;
 
-  const bannerMessage = addedTenant
+  const routeBanner = addedTenant
     ? `Penghuni baru ${addedTenant} (${addedRoom}) berhasil ditambahkan ke Daftar Penghuni.`
     : addedRoomCode
       ? `Kamar baru Kamar ${addedRoomCode} berhasil ditambahkan ke Daftar Kamar.`
       : '';
 
-  const showBanner = Boolean(bannerMessage && !bannerClosed);
+  const bannerMessage = actionMessage || (bannerClosed ? '' : routeBanner);
 
   function scrollCarousel(ref, direction) {
     if (!ref.current) return;
@@ -42,16 +51,40 @@ export default function OwnerDashboard() {
     });
   }
 
+  function refreshData() {
+    setRooms(getRooms());
+    setTenants(getTenants());
+  }
+
+  function handleDeleteRoom(room) {
+    deleteRoom(room.id);
+    refreshData();
+    setSelection(null);
+    setBannerClosed(false);
+    setActionMessage(`Kamar ${room.id} berhasil dihapus dari Daftar Kamar.`);
+  }
+
+  function handleDeleteTenant(tenant) {
+    deleteTenant(tenant.id);
+    refreshData();
+    setSelection(null);
+    setBannerClosed(false);
+    setActionMessage(`Penghuni ${tenant.name} berhasil dihapus dari Daftar Penghuni.`);
+  }
+
   return (
     <div>
-      {showBanner && (
+      {bannerMessage && (
         <div className="dashboard-success-banner" role="status">
           <span>{bannerMessage}</span>
           <button
             type="button"
             className="dashboard-banner-close"
             aria-label="Tutup notifikasi"
-            onClick={() => setBannerClosed(true)}
+            onClick={() => {
+              setActionMessage('');
+              setBannerClosed(true);
+            }}
           >
             ×
           </button>
@@ -143,25 +176,37 @@ export default function OwnerDashboard() {
         </div>
 
         <div ref={roomsScrollRef} className="horizontal-scroll-row">
-          {rooms.map((room) => {
-            const isOccupied = room.status === 'Terisi';
-            return (
-              <div key={room.id} className="kost-card room-card">
-                <div className="room-letter">{room.id}</div>
-                <span className={`status-pill ${isOccupied ? 'green' : 'neutral'}`}>
-                  {room.status}
-                </span>
-                <div className={`room-tenant-name ${isOccupied ? '' : 'empty'}`}>
-                  {room.tenant}
-                </div>
-                {room.price > 0 && (
-                  <div className="room-price-meta">
-                    {formatRupiah(room.price)}/bln
+          {rooms.length === 0 ? (
+            <div className="kost-card dashboard-empty-box">
+              Belum ada kamar terdaftar. Klik Tambah Kamar di Quick Access untuk menambahkan.
+            </div>
+          ) : (
+            rooms.map((room) => {
+              const isOccupied = room.status === 'Terisi';
+              return (
+                <button
+                  key={room.id}
+                  type="button"
+                  className="kost-card room-card clickable-card"
+                  aria-label={`Lihat detail Kamar ${room.id}`}
+                  onClick={() => setSelection({ type: 'room', data: room })}
+                >
+                  <div className="room-letter">{room.id}</div>
+                  <span className={`status-pill ${isOccupied ? 'green' : 'neutral'}`}>
+                    {room.status}
+                  </span>
+                  <div className={`room-tenant-name ${isOccupied ? '' : 'empty'}`}>
+                    {room.tenant}
                   </div>
-                )}
-              </div>
-            );
-          })}
+                  {room.price > 0 && (
+                    <div className="room-price-meta">
+                      {formatRupiah(room.price)}/bln
+                    </div>
+                  )}
+                </button>
+              );
+            })
+          )}
         </div>
       </section>
 
@@ -190,34 +235,54 @@ export default function OwnerDashboard() {
         </div>
 
         <div ref={tenantsScrollRef} className="horizontal-scroll-row">
-          {tenants.map((tenant) => {
-            const isPaid = tenant.status === 'Lunas';
-            return (
-              <div key={tenant.id} className="kost-card tenant-card">
-                <img
-                  src={tenant.avatar}
-                  alt={tenant.name}
-                  className="tenant-avatar"
-                />
-                <hr className="tenant-divider" />
-                <div className="tenant-info">
-                  <div className="tenant-name">{tenant.name}</div>
-                  <div className="tenant-meta">{tenant.room}</div>
-                  <div className="tenant-meta">{tenant.phone}</div>
-                  {tenant.ktp && (
-                    <div className="tenant-meta">KTP: {tenant.ktp}</div>
-                  )}
-                </div>
-                <div className="tenant-footer">
-                  <span className={`status-pill ${isPaid ? 'green' : 'red'}`}>
-                    {tenant.status}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
+          {tenants.length === 0 ? (
+            <div className="kost-card dashboard-empty-box">
+              Belum ada penghuni terdaftar. Klik Tambah Penghuni di Quick Access untuk menambahkan.
+            </div>
+          ) : (
+            tenants.map((tenant) => {
+              const isPaid = tenant.status === 'Lunas';
+              return (
+                <button
+                  key={tenant.id}
+                  type="button"
+                  className="kost-card tenant-card clickable-card"
+                  aria-label={`Lihat detail penghuni ${tenant.name}`}
+                  onClick={() => setSelection({ type: 'tenant', data: tenant })}
+                >
+                  <img
+                    src={tenant.avatar}
+                    alt={tenant.name}
+                    className="tenant-avatar"
+                  />
+                  <hr className="tenant-divider" />
+                  <div className="tenant-info">
+                    <div className="tenant-name">{tenant.name}</div>
+                    <div className="tenant-meta">{tenant.room}</div>
+                    <div className="tenant-meta">{tenant.phone}</div>
+                    {tenant.ktp && (
+                      <div className="tenant-meta">KTP: {tenant.ktp}</div>
+                    )}
+                  </div>
+                  <div className="tenant-footer">
+                    <span className={`status-pill ${isPaid ? 'green' : 'red'}`}>
+                      {tenant.status}
+                    </span>
+                  </div>
+                </button>
+              );
+            })
+          )}
         </div>
       </section>
+
+      <DashboardDetailModal
+        key={selection ? `${selection.type}-${selection.data.id}` : 'closed'}
+        selection={selection}
+        onClose={() => setSelection(null)}
+        onDeleteRoom={handleDeleteRoom}
+        onDeleteTenant={handleDeleteTenant}
+      />
     </div>
   );
 }
