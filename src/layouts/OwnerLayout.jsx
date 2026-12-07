@@ -1,49 +1,147 @@
-import { NavLink, Outlet } from "react-router-dom";
-import { RiNotification4Line, RiUserLine } from "@remixicon/react";
+import { useEffect, useRef, useState } from 'react';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import {
+  RiEmotionHappyLine,
+  RiLogoutBoxRLine,
+  RiNotification4Line,
+  RiShieldUserLine,
+  RiUserLine,
+} from '@remixicon/react';
+import { ROLES, getSession, logout } from '../services/authService';
+
+function formatRoleLabel(role) {
+  if (role === ROLES.OWNER) return 'Pemilik';
+  if (role === ROLES.TENANT) return 'Penghuni';
+  return 'Pemilik';
+}
 
 export default function OwnerLayout() {
-    return (
-        <div>
-            <header className="owner-navbar">
-                <div className="navbar-left">
-                    <NavLink to="/owner/dashboard" className="navbar-brand">
-                      KostKu
-                    </NavLink>
-                    <nav className="navbar-links">
-                        <NavLink
-                          to="/owner/dashboard"
-                          className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
-                        >
-                          Dashboard
-                        </NavLink>
-                        <NavLink
-                          to="/owner/keuangan"
-                          className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
-                        >
-                          Keuangan
-                        </NavLink>
-                        <NavLink
-                          to="/owner/verifikasi"
-                          className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
-                        >
-                            Verifikasi
-                        </NavLink>
-                    </nav>
-                </div>
-                <div className="navbar-right">
-                    <button type="button" className="icon-btn" aria-label="Notifikasi">
-                        <RiNotification4Line size={22} color="rgba(34,37,42,1)" />
-                    </button>
-                    <button type="button" className="icon-btn" aria-label="Profil Pemilik">
-                        <RiUserLine size={22} color="rgba(34,37,42,1)" />
-                    </button>
-                </div>
-            </header>
+  const navigate = useNavigate();
+  const [profileOpen, setProfileOpen] = useState(false);
+  const menuRef = useRef(null);
 
-            <main className="owner-container">
-                <Outlet />
-            </main>
+  const session = getSession();
+  const userName = session?.name || 'Bu Kos';
+  const roleLabel = formatRoleLabel(session?.role);
+
+  useEffect(() => {
+    if (!profileOpen) return undefined;
+
+    function handleClickOutside(e) {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setProfileOpen(false);
+      }
+    }
+
+    function handleEscape(e) {
+      if (e.key === 'Escape') {
+        setProfileOpen(false);
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [profileOpen]);
+
+  function handleLogout() {
+    logout();
+    setProfileOpen(false);
+    navigate('/login', { replace: true });
+  }
+
+  return (
+    <div>
+      <header className="owner-navbar">
+        <div className="navbar-left">
+          <NavLink to="/owner/dashboard" className="navbar-brand">
+            KostKu
+          </NavLink>
+          <nav className="navbar-links">
+            <NavLink
+              to="/owner/dashboard"
+              className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
+            >
+              Dashboard
+            </NavLink>
+            <NavLink
+              to="/owner/keuangan"
+              className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
+            >
+              Keuangan
+            </NavLink>
+            <NavLink
+              to="/owner/verifikasi"
+              className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
+            >
+              Verifikasi
+            </NavLink>
+          </nav>
         </div>
 
-    );
+        <div className="navbar-right">
+          <button type="button" className="icon-btn" aria-label="Notifikasi">
+            <RiNotification4Line size={22} color="rgba(34,37,42,1)" />
+          </button>
+
+          <div className="profile-menu-wrapper" ref={menuRef}>
+            <button
+              type="button"
+              className={`icon-btn ${profileOpen ? 'active' : ''}`}
+              aria-label="Profil Pemilik"
+              aria-expanded={profileOpen}
+              aria-haspopup="dialog"
+              onClick={() => setProfileOpen((prev) => !prev)}
+            >
+              <RiUserLine size={22} color="rgba(34,37,42,1)" />
+            </button>
+
+            {profileOpen && (
+              <div
+                className="kost-card profile-popup"
+                role="dialog"
+                aria-label="Menu Profil Pengguna"
+              >
+                <div className="profile-popup-header">
+                  <div className="profile-popup-avatar" aria-hidden="true">
+                    <RiEmotionHappyLine size={24} />
+                  </div>
+                  <div>
+                    <div className="profile-popup-welcome">Selamat datang</div>
+                    <div className="profile-popup-name">{userName}</div>
+                  </div>
+                </div>
+
+                <hr className="profile-popup-divider" />
+
+                <div className="profile-popup-role-row">
+                  <span className="profile-popup-role-label">
+                    <RiShieldUserLine size={18} aria-hidden="true" />
+                    Role
+                  </span>
+                  <span className="profile-popup-role-badge">{roleLabel}</span>
+                </div>
+
+                <button
+                  type="button"
+                  className="profile-logout-btn"
+                  onClick={handleLogout}
+                >
+                  <RiLogoutBoxRLine size={18} aria-hidden="true" />
+                  Logout
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className="owner-container">
+        <Outlet />
+      </main>
+    </div>
+  );
 }
