@@ -1,46 +1,40 @@
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import SummaryCard from '../../components/owner/SummaryCard';
-
-const ROOMS_DATA = [
-  { id: 'A', status: 'Terisi', tenant: 'Einstein' },
-  { id: 'B', status: 'Terisi', tenant: 'Steven' },
-  { id: 'C', status: 'Kosong', tenant: 'Tersedia' },
-  { id: 'D', status: 'Kosong', tenant: 'Tersedia' },
-  { id: 'E', status: 'Terisi', tenant: 'Nikola' },
-];
-
-const TENANTS_DATA = [
-  {
-    id: 1,
-    name: 'Einstein',
-    room: 'Kamar A',
-    phone: '02134232121',
-    status: 'Lunas',
-    avatar: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Einstein_1921_by_F_Schmutzer_-_restoration.jpg/220px-Einstein_1921_by_F_Schmutzer_-_restoration.jpg',
-  },
-  {
-    id: 2,
-    name: 'Steven',
-    room: 'Kamar B',
-    phone: '0812343214',
-    status: 'Belum Lunas',
-    avatar: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Steven_Weinberg_2010.jpg/220px-Steven_Weinberg_2010.jpg',
-  },
-  {
-    id: 3,
-    name: 'Nikola',
-    room: 'Kamar E',
-    phone: '0832421432',
-    status: 'Lunas',
-    avatar: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/79/Tesla_circa_1890.jpeg/220px-Tesla_circa_1890.jpeg',
-  },
-];
+import { getRooms, getTenants } from '../../services/tenantService';
 
 export default function OwnerDashboard() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [bannerClosed, setBannerClosed] = useState(false);
+
+  const rooms = getRooms();
+  const tenants = getTenants();
+  const occupiedCount = rooms.filter((r) => r.status === 'Terisi').length;
+  const emptyCount = rooms.length - occupiedCount;
+
+  const addedTenant = location.state?.addedTenant;
+  const addedRoom = location.state?.addedRoom;
+  const showBanner = Boolean(addedTenant && !bannerClosed);
 
   return (
     <div>
+      {showBanner && (
+        <div className="dashboard-success-banner" role="status">
+          <span>
+            Penghuni baru <strong>{addedTenant}</strong> ({addedRoom}) berhasil ditambahkan ke Daftar Penghuni.
+          </span>
+          <button
+            type="button"
+            className="dashboard-banner-close"
+            aria-label="Tutup notifikasi"
+            onClick={() => setBannerClosed(true)}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {/* Bagian Atas: Quick Access + 4 Kartu KPI */}
       <section className="dashboard-top-grid">
         <div className="kost-card quick-access-card">
@@ -80,8 +74,8 @@ export default function OwnerDashboard() {
         <div className="kpi-grid-2x2">
           <SummaryCard
             title="Kamar terisi"
-            value="18/20"
-            subtitle="2 kamar kosong"
+            value={`${occupiedCount}/${rooms.length}`}
+            subtitle={`${emptyCount} kamar kosong`}
           />
           <SummaryCard
             title="Menunggak"
@@ -105,7 +99,7 @@ export default function OwnerDashboard() {
       <section>
         <h2 className="section-heading">Daftar Kamar</h2>
         <div className="rooms-grid">
-          {ROOMS_DATA.map((room) => {
+          {rooms.map((room) => {
             const isOccupied = room.status === 'Terisi';
             return (
               <div key={room.id} className="kost-card room-card">
@@ -126,7 +120,7 @@ export default function OwnerDashboard() {
       <section>
         <h2 className="section-heading">Daftar Penghuni</h2>
         <div className="tenants-grid">
-          {TENANTS_DATA.map((tenant) => {
+          {tenants.map((tenant) => {
             const isPaid = tenant.status === 'Lunas';
             return (
               <div key={tenant.id} className="kost-card tenant-card">
@@ -140,6 +134,9 @@ export default function OwnerDashboard() {
                   <div className="tenant-name">{tenant.name}</div>
                   <div className="tenant-meta">{tenant.room}</div>
                   <div className="tenant-meta">{tenant.phone}</div>
+                  {tenant.ktp && (
+                    <div className="tenant-meta">KTP: {tenant.ktp}</div>
+                  )}
                 </div>
                 <div className="tenant-footer">
                   <span className={`status-pill ${isPaid ? 'green' : 'red'}`}>
