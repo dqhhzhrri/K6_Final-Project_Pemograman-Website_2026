@@ -10,25 +10,6 @@ import {
   Tooltip,
 } from 'recharts';
 
-const MONTHLY_FINANCE_DATA = [
-  { month: 'Januari', short: 'Jan', pemasukan: 5.2, pengeluaran: 3.5, laba: 1.7 },
-  { month: 'Februari', short: 'Feb', pemasukan: 6.4, pengeluaran: 4.3, laba: 2.1 },
-  { month: 'Maret', short: 'Mar', pemasukan: 5.9, pengeluaran: 3.8, laba: 2.1 },
-  { month: 'April', short: 'Apr', pemasukan: 7.8, pengeluaran: 5.3, laba: 2.5 },
-  { month: 'Mei', short: 'Mei', pemasukan: 7.2, pengeluaran: 4.9, laba: 2.3 },
-  { month: 'Juni', short: 'Jun', pemasukan: 8.7, pengeluaran: 6.0, laba: 2.7 },
-  { month: 'Juli', short: 'Jul', pemasukan: 8.2, pengeluaran: 5.3, laba: 2.9 },
-  { month: 'Agustus', short: 'Agu', pemasukan: 9.5, pengeluaran: 6.7, laba: 2.8 },
-  { month: 'September', short: 'Sep', pemasukan: 8.9, pengeluaran: 5.8, laba: 3.1 },
-  { month: 'Oktober', short: 'Okt', pemasukan: 10.6, pengeluaran: 7.2, laba: 3.4 },
-  { month: 'November', short: 'Nov', pemasukan: 10.1, pengeluaran: 6.6, laba: 3.5 },
-  { month: 'Desember', short: 'Des', pemasukan: 11.4, pengeluaran: 7.9, laba: 3.5 },
-];
-
-const TOTAL_LABA_JT = MONTHLY_FINANCE_DATA.reduce((sum, item) => sum + item.laba, 0)
-  .toFixed(1)
-  .replace('.', ',');
-
 function StaggeredTick({ x, y, payload, index }) {
   const dy = index % 2 === 0 ? 10 : 24;
   return (
@@ -92,7 +73,23 @@ function FinanceTooltip({ active, payload, label }) {
   );
 }
 
-export default function FinanceCharts() {
+export default function FinanceCharts({ data }) {
+  const chartData = data || [];
+  const maxValue = Math.max(
+    1,
+    ...chartData.flatMap((item) => [item.pemasukan, item.pengeluaran, item.laba])
+  );
+  const axisMax = Math.ceil(maxValue);
+  const axisTicks = [0, 1, 2, 3, 4].map((step) => (axisMax * step) / 4);
+  const profitAxisMin = Math.min(0, ...chartData.map((item) => item.laba));
+  const profitTicks = [0, 1, 2, 3, 4].map(
+    (step) => profitAxisMin + ((axisMax - profitAxisMin) * step) / 4
+  );
+  const totalProfit = chartData.reduce((sum, item) => sum + item.laba, 0);
+  const formattedProfit = new Intl.NumberFormat('id-ID', {
+    maximumFractionDigits: 1,
+  }).format(totalProfit);
+
   return (
     <section className="finance-charts-grid" aria-label="Grafik Keuangan">
       <div className="kost-card finance-card">
@@ -117,7 +114,7 @@ export default function FinanceCharts() {
         <div className="finance-chart-wrap">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart
-              data={MONTHLY_FINANCE_DATA}
+              data={chartData}
               margin={{ top: 8, right: 14, left: -16, bottom: 8 }}
             >
               <CartesianGrid stroke="#E2E0D8" vertical={false} />
@@ -130,8 +127,8 @@ export default function FinanceCharts() {
                 tick={<StaggeredTick />}
               />
               <YAxis
-                domain={[0, 12]}
-                ticks={[0, 2, 4, 6, 8, 10, 12]}
+                domain={[0, axisMax]}
+                ticks={axisTicks}
                 tickFormatter={(v) => (v === 0 ? '0' : `${v} Jt`)}
                 tickLine={false}
                 axisLine={false}
@@ -175,7 +172,7 @@ export default function FinanceCharts() {
         <div className="finance-chart-wrap" style={{ marginTop: '1.15rem' }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
-              data={MONTHLY_FINANCE_DATA}
+              data={chartData}
               margin={{ top: 8, right: 8, left: -18, bottom: 8 }}
             >
               <CartesianGrid stroke="#E2E0D8" vertical={false} />
@@ -188,8 +185,8 @@ export default function FinanceCharts() {
                 tick={<StaggeredTick />}
               />
               <YAxis
-                domain={[0, 4]}
-                ticks={[0, 1, 2, 3, 4]}
+                domain={[profitAxisMin, axisMax]}
+                ticks={profitTicks}
                 tickFormatter={(v) => (v === 0 ? '0' : `${v} Jt`)}
                 tickLine={false}
                 axisLine={false}
@@ -208,7 +205,7 @@ export default function FinanceCharts() {
         </div>
 
         <div className="finance-card-footer">
-          <span className="finance-total-highlight">Total Rp{TOTAL_LABA_JT} Jt</span>
+          <span className="finance-total-highlight">Total Rp{formattedProfit} Jt</span>
           <span>Jt = juta rupiah</span>
         </div>
       </div>
