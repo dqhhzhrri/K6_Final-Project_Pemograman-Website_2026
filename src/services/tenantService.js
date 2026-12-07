@@ -51,7 +51,7 @@ export const SEED_TENANTS = [
 function readTenants() {
   try {
     const raw = JSON.parse(localStorage.getItem(TENANTS_KEY));
-    if (Array.isArray(raw) && raw.length > 0) return raw;
+    if (Array.isArray(raw)) return raw;
   } catch {
     /* data rusak: pakai seed */
   }
@@ -66,7 +66,7 @@ function writeTenants(tenants) {
 function readStoredRooms() {
   try {
     const raw = JSON.parse(localStorage.getItem(ROOMS_KEY));
-    if (Array.isArray(raw) && raw.length > 0) return raw;
+    if (Array.isArray(raw)) return raw;
   } catch {
     /* data rusak: pakai seed */
   }
@@ -176,6 +176,33 @@ export function addTenant({ name, roomNumber, phone, ktp, avatar }) {
   const next = [...tenants, newTenant];
   writeTenants(next);
   return newTenant;
+}
+
+export function deleteTenant(tenantId) {
+  const tenants = readTenants();
+  const next = tenants.filter((t) => t.id !== tenantId);
+  writeTenants(next);
+  return next;
+}
+
+export function deleteRoom(roomId) {
+  const targetCode = normalizeRoomCode(roomId);
+  const storedRooms = readStoredRooms();
+  const nextRooms = storedRooms.filter(
+    (r) => normalizeRoomCode(r.id) !== targetCode
+  );
+  writeStoredRooms(nextRooms);
+
+  // Lepaskan penugasan kamar pada penghuni yang menempati kamar ini agar tidak muncul kamar hantu
+  const tenants = readTenants();
+  const nextTenants = tenants.map((t) =>
+    normalizeRoomCode(t.roomCode || t.room) === targetCode
+      ? { ...t, room: 'Belum ditentukan', roomCode: '' }
+      : t
+  );
+  writeTenants(nextTenants);
+
+  return nextRooms;
 }
 
 export function readAvatarFile(file) {
