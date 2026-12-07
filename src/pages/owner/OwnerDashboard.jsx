@@ -3,12 +3,16 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { RiArrowLeftSLine, RiArrowRightSLine } from '@remixicon/react';
 import SummaryCard from '../../components/owner/SummaryCard';
 import DashboardDetailModal from '../../components/owner/DashboardDetailModal';
+import Button from '../../components/common/Button';
 import {
   deleteRoom,
   deleteTenant,
   getRooms,
   getTenants,
 } from '../../services/tenantService';
+import { getComplaints, addComplaint, deleteComplaint, resolveComplaint } from '../../services/complaintService';
+import { getMonthlyFinancialSummary, getOverdueBillSummary } from '../../services/financeService';
+import useKostkuData from '../../hooks/useKostkuData';
 
 function formatRupiah(amount) {
   return `Rp ${new Intl.NumberFormat('id-ID').format(amount)}`;
@@ -26,12 +30,22 @@ export default function OwnerDashboard() {
   const navigate = useNavigate();
   const location = useLocation();
 
+  useKostkuData();
   const [now, setNow] = useState(() => new Date());
-  const [rooms, setRooms] = useState(() => getRooms());
-  const [tenants, setTenants] = useState(() => getTenants());
   const [selection, setSelection] = useState(null);
   const [actionMessage, setActionMessage] = useState('');
   const [bannerClosed, setBannerClosed] = useState(false);
+  const [complaintsOpen, setComplaintsOpen] = useState(false);
+  const [complaintDescription, setComplaintDescription] = useState('');
+  const [complaintTenantId, setComplaintTenantId] = useState('');
+  const [complaintError, setComplaintError] = useState('');
+
+  const rooms = getRooms();
+  const tenants = getTenants();
+  const complaints = getComplaints();
+  const openComplaints = complaints.filter((complaint) => complaint.status === 'Menunggu');
+  const monthlyFinance = getMonthlyFinancialSummary(now);
+  const overdueSummary = getOverdueBillSummary(now);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -67,14 +81,8 @@ export default function OwnerDashboard() {
     });
   }
 
-  function refreshData() {
-    setRooms(getRooms());
-    setTenants(getTenants());
-  }
-
   function handleDeleteRoom(room) {
     deleteRoom(room.id);
-    refreshData();
     setSelection(null);
     setBannerClosed(false);
     setActionMessage(`Kamar ${room.id} berhasil dihapus dari Daftar Kamar.`);
@@ -82,10 +90,28 @@ export default function OwnerDashboard() {
 
   function handleDeleteTenant(tenant) {
     deleteTenant(tenant.id);
-    refreshData();
     setSelection(null);
     setBannerClosed(false);
     setActionMessage(`Penghuni ${tenant.name} berhasil dihapus dari Daftar Penghuni.`);
+  }
+
+  function handleAddComplaint(event) {
+    event.preventDefault();
+    setComplaintError('');
+    try {
+      addComplaint({
+        tenantId: complaintTenantId,
+        description: complaintDescription,
+      });
+      setComplaintDescription('');
+      setComplaintTenantId('');
+    } catch (error) {
+      setComplaintError(error.message || 'Gagal menyimpan komplain.');
+    }
+  }
+
+  function getComplaintTenantName(tenantId) {
+    return tenants.find((tenant) => tenant.id === tenantId)?.name || 'Penghuni dihapus';
   }
 
   return (
@@ -151,18 +177,19 @@ export default function OwnerDashboard() {
           />
           <SummaryCard
             title="Menunggak"
-            value="Rp 2.000.000"
-            subtitle="3 orang belum bayar"
+            value={formatRupiah(overdueSummary.amount)}
+            subtitle={`${overdueSummary.count} penghuni belum melunasi`}
           />
           <SummaryCard
             title="Pendapatan"
-            value="Rp 10.000.000"
-            subtitle="+Rp. 2jt dari bulan lalu"
+            value={formatRupiah(monthlyFinance.income)}
+            subtitle={`${monthlyFinance.transactions.filter((transaction) => transaction.status === 'Pemasukan').length} transaksi bulan ini`}
           />
           <SummaryCard
             title="Komplain"
-            value="4 Orang"
-            subtitle="4 Menunggu balasan"
+            value={`${openComplaints.length} Komplain`}
+            subtitle={`${complaints.length - openComplaints.length} selesai`}
+            onDetailClick={() => setComplaintsOpen(true)}
           />
         </div>
       </section>
@@ -299,6 +326,95 @@ export default function OwnerDashboard() {
         onDeleteRoom={handleDeleteRoom}
         onDeleteTenant={handleDeleteTenant}
       />
+
+      {complaintsOpen && (
+        <div
+          className="finance-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="complaints-title"
+          onClick={() => setComplaintsOpen(false)}
+        >
+          <div
+            className="kost-card finance-modal"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="finance-modal-header">
+              <h3 id="complaints-title" className="finance-modal-title">Kelola Komplain</h3>
+            </div>
+
+            <form className="finance-modal-list" onSubmit={handleAddComplaint}>
+              <label className="k-field">
+                <span>Penghuni</span>
+                <select
+                  className="k-input"
+                  value={complaintTenantId}
+                  onChange={(event) => setComplaintTenantId(event.target.value)}
+                  required
+                >
+                  <option value="">Pilih penghuni</option>
+                  {tenants.map((tenant) => (
+                    <option key={tenant.id} value={tenant.id}>{tenant.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="k-field">
+                <span>Isi komplain</span>
+                <textarea
+                  className="reject-textarea"
+                  value={complaintDescription}
+                  onChange={(event) => setComplaintDescription(event.target.value)}
+                  placeholder="Tulis komplain penghuni"
+                  required
+                />
+              </label>
+              {complaintError && <div className="tenant-form-error" role="alert">{complaintError}</div>}
+              <Button type="submit" variant="primary" size="sm" disabled={tenants.length === 0}>
+                Tambah Komplain
+              </Button>
+            </form>
+
+            <div className="finance-modal-list">
+              {complaints.length === 0 ? (
+                <p className="verification-user-meta">Belum ada komplain.</p>
+              ) : (
+                complaints.map((complaint) => (
+                  <div className="finance-modal-row" key={complaint.id}>
+                    <div>
+                      <strong>{getComplaintTenantName(complaint.tenantId)}</strong>
+                      <div>{complaint.description}</div>
+                      <span className="verification-user-meta">{complaint.status}</span>
+                    </div>
+                    <div className="finance-modal-actions">
+                      {complaint.status === 'Menunggu' && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => resolveComplaint(complaint.id)}
+                        >
+                          Selesaikan
+                        </Button>
+                      )}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => deleteComplaint(complaint.id)}
+                      >
+                        Hapus
+                      </Button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="finance-modal-actions">
+              <Button variant="outline" size="sm" onClick={() => setComplaintsOpen(false)}>
+                Tutup
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
