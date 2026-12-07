@@ -484,3 +484,288 @@ select {
 .k-badge--success { background: var(--badge-green-bg); color: var(--badge-green-text); }
 .k-badge--warning { background: var(--badge-yellow-bg); color: var(--badge-yellow-text); }
 .k-badge--danger  { background: var(--badge-red-bg);  color: var(--badge-red-text); }
+
+/* === LAPORAN KEUANGAN PAGE === */
+.page-title {
+  font-family: var(--font-heading);
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 1.35rem;
+  letter-spacing: -0.015em;
+}
+
+.finance-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.25rem;
+  margin-bottom: 1.35rem;
+}
+
+.finance-charts-grid {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+  gap: 1.25rem;
+  margin-bottom: 1.35rem;
+  align-items: stretch;
+}
+
+.finance-card {
+  padding: 1.35rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.finance-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.finance-card-title {
+  font-family: var(--font-heading);
+  font-size: 1.18rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.finance-chart-subrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.35rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.finance-legend {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.finance-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.legend-line-solid {
+  width: 22px;
+  height: 2.5px;
+  background-color: #162B4D;
+  border-radius: 2px;
+}
+
+.legend-line-dashed {
+  width: 22px;
+  height: 0;
+  border-top: 2.5px dashed #A85532;
+}
+
+.finance-chart-wrap {
+  width: 100%;
+  height: 235px;
+  margin-top: 0.25rem;
+}
+
+.finance-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.65rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.finance-total-highlight {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* === RIWAYAT TRANSAKSI === */
+.finance-filter-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.finance-search-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background-color: var(--bg-pill-neutral);
+  border: 1px solid #D5D8DE;
+  border-radius: 999px;
+  padding: 0.38rem 0.9rem;
+  min-width: 190px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.finance-search-box:focus-within {
+  border-color: var(--accent-dark);
+  background-color: #FFFFFF;
+}
+
+.finance-search-box input {
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  width: 100%;
+}
+
+.finance-search-box input::placeholder {
+  color: var(--text-muted);
+}
+
+.finance-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: var(--bg-pill-neutral);
+  border: 1px solid #D5D8DE;
+  border-radius: 999px;
+  padding: 0.38rem 2rem 0.38rem 0.9rem;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2347484C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  transition: border-color 0.15s ease;
+}
+
+.finance-select:focus {
+  outline: none;
+  border-color: var(--accent-dark);
+}
+
+.finance-table-wrapper {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+  background-color: #FFFFFF;
+}
+
+.finance-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.88rem;
+}
+
+.finance-table thead th {
+  background-color: #E5E7EB;
+  color: var(--text-secondary);
+  font-weight: 600;
+  padding: 0.75rem 1rem;
+  white-space: nowrap;
+}
+
+.finance-table tbody td {
+  padding: 0.75rem 1rem;
+  color: var(--text-primary);
+  border-top: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.finance-table tbody tr:hover {
+  background-color: #FAF9F6;
+}
+
+.finance-nominal-in {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.finance-nominal-out {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.finance-empty-row {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 1.75rem 1rem !important;
+}
+
+/* === MODAL DETAIL KEUANGAN === */
+.finance-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(20, 23, 30, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  z-index: 100;
+}
+
+.finance-modal {
+  width: 100%;
+  max-width: 480px;
+  padding: 1.5rem;
+}
+
+.finance-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.finance-modal-title {
+  font-family: var(--font-heading);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.finance-modal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin: 1rem 0 1.25rem;
+}
+
+.finance-modal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 0.85rem;
+  background-color: var(--bg-page);
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+}
+
+.finance-modal-row span:last-child {
+  font-weight: 600;
+}
+
+.finance-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+}
+
+@media (max-width: 1024px) {
+  .finance-charts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .finance-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
