@@ -1,3 +1,12 @@
+import { deleteComplaintsForTenant } from './complaintService.js';
+import {
+  BILL_STATUS,
+  createBillForTenant,
+  deleteBillsForTenant,
+  getBillForTenant,
+} from './paymentService.js';
+import { emitDataChange } from './dataChangeService.js';
+
 const TENANTS_KEY = 'kostku_tenants';
 const ROOMS_KEY = 'kostku_rooms';
 
@@ -20,7 +29,7 @@ export const SEED_TENANTS = [
     roomCode: 'A',
     phone: '02134232121',
     ktp: '3171010101900001',
-    status: 'Lunas',
+    status: 'Menunggu Verifikasi',
     avatar:
       'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Einstein_1921_by_F_Schmutzer_-_restoration.jpg/220px-Einstein_1921_by_F_Schmutzer_-_restoration.jpg',
   },
@@ -31,7 +40,7 @@ export const SEED_TENANTS = [
     roomCode: 'B',
     phone: '0812343214',
     ktp: '3171020202910002',
-    status: 'Belum Lunas',
+    status: 'Menunggu Verifikasi',
     avatar:
       'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Steven_Weinberg_2010.jpg/220px-Steven_Weinberg_2010.jpg',
   },
@@ -42,7 +51,7 @@ export const SEED_TENANTS = [
     roomCode: 'E',
     phone: '0832421432',
     ktp: '3171050505920003',
-    status: 'Lunas',
+    status: 'Menunggu Verifikasi',
     avatar:
       'https://upload.wikimedia.org/wikipedia/commons/thumb/7/79/Tesla_circa_1890.jpeg/220px-Tesla_circa_1890.jpeg',
   },
@@ -86,7 +95,17 @@ export function normalizeRoomCode(roomInput) {
 }
 
 export function getTenants() {
-  return readTenants();
+  return readTenants().map((tenant) => {
+    const bill = getBillForTenant(tenant.id);
+    if (!bill) return tenant;
+    const status =
+      bill.status === BILL_STATUS.PAID
+        ? 'Lunas'
+        : bill.status === BILL_STATUS.PENDING
+          ? 'Menunggu Verifikasi'
+          : 'Belum Lunas';
+    return { ...tenant, status };
+  });
 }
 
 export function getRooms() {
@@ -142,6 +161,7 @@ export function addRoom({ roomNumber, price, facilities = '', note = '' }) {
   };
 
   writeStoredRooms([...storedRooms, newRoom]);
+  emitDataChange();
   return {
     ...newRoom,
     status: 'Kosong',
@@ -152,6 +172,16 @@ export function addRoom({ roomNumber, price, facilities = '', note = '' }) {
 export function addTenant({ name, roomNumber, phone, ktp, avatar }) {
   const tenants = readTenants();
   const roomCode = normalizeRoomCode(roomNumber);
+  if (!name.trim() || !roomCode) {
+    throw new Error('Nama penghuni dan kamar wajib diisi.');
+  }
+  if (
+    tenants.some(
+      (tenant) => normalizeRoomCode(tenant.roomCode || tenant.room) === roomCode
+    )
+  ) {
+    throw new Error(`Kamar ${roomCode} sudah ditempati.`);
+  }
 
   // Pastikan kamar baru otomatis terdaftar di daftar kamar jika belum ada
   const storedRooms = readStoredRooms();
@@ -175,6 +205,15 @@ export function addTenant({ name, roomNumber, phone, ktp, avatar }) {
 
   const next = [...tenants, newTenant];
   writeTenants(next);
+  emitDataChange();
+  const room = readStoredRooms().find(
+    (storedRoom) => normalizeRoomCode(storedRoom.id) === roomCode
+  );
+  createBillForTenant({
+    tenantId: newTenant.id,
+    room: roomCode,
+    amount: room?.price || 1500000,
+  });
   return newTenant;
 }
 
@@ -182,6 +221,9 @@ export function deleteTenant(tenantId) {
   const tenants = readTenants();
   const next = tenants.filter((t) => t.id !== tenantId);
   writeTenants(next);
+  deleteBillsForTenant(tenantId);
+  deleteComplaintsForTenant(tenantId);
+  emitDataChange();
   return next;
 }
 
@@ -201,6 +243,7 @@ export function deleteRoom(roomId) {
       : t
   );
   writeTenants(nextTenants);
+  emitDataChange();
 
   return nextRooms;
 }

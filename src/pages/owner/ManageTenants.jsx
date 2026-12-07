@@ -9,8 +9,10 @@ import {
   normalizeRoomCode,
   readAvatarFile,
 } from '../../services/tenantService';
+import useKostkuData from '../../hooks/useKostkuData';
 
 export default function ManageTenants() {
+  useKostkuData();
   const navigate = useNavigate();
   const rooms = getRooms();
   const emptyRooms = rooms.filter((r) => r.status === 'Kosong');
@@ -78,13 +80,19 @@ export default function ManageTenants() {
       return;
     }
 
-    const created = addTenant({
-      name,
-      roomNumber: normalizedRoom,
-      phone,
-      ktp: digitsKtp,
-      avatar,
-    });
+    let created;
+    try {
+      created = addTenant({
+        name,
+        roomNumber: normalizedRoom,
+        phone,
+        ktp: digitsKtp,
+        avatar,
+      });
+    } catch (submitError) {
+      setError(submitError.message || 'Gagal menambahkan penghuni.');
+      return;
+    }
 
     navigate('/owner/dashboard', {
       state: { addedTenant: created.name, addedRoom: created.room },

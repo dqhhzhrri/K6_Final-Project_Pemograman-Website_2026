@@ -17,12 +17,6 @@ const MONTH_OPTIONS = [
   { value: '01', label: 'Januari' },
 ];
 
-const YEAR_OPTIONS = [
-  { value: '', label: 'Tahun' },
-  { value: '2026', label: '2026' },
-  { value: '2025', label: '2025' },
-];
-
 function formatRupiah(amount, type) {
   const formatted = new Intl.NumberFormat('id-ID').format(amount);
   return `${type === 'Pemasukan' ? '+' : '-'} Rp ${formatted}`;
@@ -36,6 +30,12 @@ export default function TransactionHistory({
   const [query, setQuery] = useState('');
   const [selectedMonth, setSelectedMonth] = useState('');
   const [selectedYear, setSelectedYear] = useState('');
+  const yearOptions = [
+    { value: '', label: 'Tahun' },
+    ...[...new Set(transactions.map((transaction) => transaction.year))]
+      .sort((a, b) => b.localeCompare(a))
+      .map((year) => ({ value: year, label: year })),
+  ];
 
   const filtered = transactions.filter((tx) => {
     if (statusFilter && tx.status !== statusFilter) return false;
@@ -108,7 +108,7 @@ export default function TransactionHistory({
             value={selectedYear}
             onChange={(e) => setSelectedYear(e.target.value)}
           >
-            {YEAR_OPTIONS.map((opt) => (
+            {yearOptions.map((opt) => (
               <option key={opt.value || 'all-year'} value={opt.value}>
                 {opt.label}
               </option>

@@ -3,63 +3,9 @@ import { RiSearchLine } from '@remixicon/react';
 import SummaryCard from '../../components/owner/SummaryCard';
 import VerificationCard, { ReceiptPreview } from '../../components/owner/VerificationCard';
 import Button from '../../components/common/Button';
-
-const INITIAL_VERIFICATIONS = [
-  {
-    id: 'ver-1',
-    name: 'Einstein',
-    room: 'Kamar A',
-    submittedAt: '01 Desember 2026. 09:30',
-    amount: 1500000,
-    method: 'Transfer by BRI',
-    status: 'menunggu',
-    avatar:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Einstein_1921_by_F_Schmutzer_-_restoration.jpg/220px-Einstein_1921_by_F_Schmutzer_-_restoration.jpg',
-    receipt: {
-      date: '01 Des 2026 | 09:28:14 WIB',
-      reference: '487192274579',
-      source: 'EINSTEIN (5594 **** **** 532)',
-      txType: 'Transfer bank lain',
-      targetBank: 'BANK BCA',
-    },
-  },
-  {
-    id: 'ver-2',
-    name: 'Steven',
-    room: 'Kamar B',
-    submittedAt: '01 Desember 2026. 11:30',
-    amount: 1500000,
-    method: 'Transfer by BRI',
-    status: 'menunggu',
-    avatar:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Steven_Weinberg_2010.jpg/220px-Steven_Weinberg_2010.jpg',
-    receipt: {
-      date: '01 Des 2026 | 11:27:42 WIB',
-      reference: '487192274580',
-      source: 'STEVEN W (5594 **** **** 532)',
-      txType: 'Transfer bank lain',
-      targetBank: 'BANK BCA',
-    },
-  },
-  {
-    id: 'ver-3',
-    name: 'Nikola',
-    room: 'Kamar E',
-    submittedAt: '21 November 2026. 08:30',
-    amount: 1500000,
-    method: 'Transfer by BRI',
-    status: 'menunggu',
-    avatar:
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/7/79/Tesla_circa_1890.jpeg/220px-Tesla_circa_1890.jpeg',
-    receipt: {
-      date: '21 Nov 2026 | 08:26:05 WIB',
-      reference: '487192274581',
-      source: 'NIKOLA T (5594 **** **** 532)',
-      txType: 'Transfer bank lain',
-      targetBank: 'BANK BCA',
-    },
-  },
-];
+import { BILL_STATUS, getBills, verifyPayment } from '../../services/paymentService';
+import { getTenants } from '../../services/tenantService';
+import useKostkuData from '../../hooks/useKostkuData';
 
 const STATUS_OPTIONS = [
   { value: '', label: 'Status' },
@@ -70,43 +16,102 @@ const STATUS_OPTIONS = [
 
 const METHOD_OPTIONS = [
   { value: '', label: 'Metode' },
-  { value: 'Transfer by BRI', label: 'Transfer by BRI' },
-  { value: 'QRIS', label: 'QRIS' },
-  { value: 'E-Wallet', label: 'E-Wallet' },
+  { value: 'transfer', label: 'Transfer' },
+  { value: 'qris', label: 'QRIS' },
+  { value: 'ewallet', label: 'E-Wallet' },
+  { value: 'cash', label: 'Tunai' },
 ];
 
 function formatTotal(amount) {
   return `Total (Rp ${new Intl.NumberFormat('id-ID').format(amount)})`;
 }
 
+function formatSubmittedAt(value) {
+  if (!value) return 'Tanggal tidak tersedia';
+  return new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(value));
+}
+
+function getMethodLabel(method) {
+  return {
+    transfer: 'Transfer',
+    qris: 'QRIS',
+    ewallet: 'E-Wallet',
+    cash: 'Tunai',
+  }[method] || 'Belum dipilih';
+}
+
+function toVerificationItem(bill, tenants) {
+  const tenant = tenants.find((item) => item.id === bill.tenantId);
+  if (!tenant) return null;
+  const status = {
+    [BILL_STATUS.PENDING]: 'menunggu',
+    [BILL_STATUS.PAID]: 'terverifikasi',
+    [BILL_STATUS.REJECTED]: 'ditolak',
+  }[bill.status];
+  if (!status) return null;
+
+  return {
+    ...bill,
+    name: tenant.name,
+    room: `Kamar ${bill.room || tenant.roomCode || '-'}`,
+    submittedAt: formatSubmittedAt(bill.paidAt),
+    method: getMethodLabel(bill.method),
+    status,
+    avatar: tenant.avatar,
+    receipt: bill.receipt || {
+      date: formatSubmittedAt(bill.paidAt),
+      reference: bill.id,
+      source: tenant.name,
+      txType: 'Pembayaran sewa',
+      targetBank: 'KostKu',
+    },
+    rejectReason: bill.note,
+  };
+}
+
 export default function PaymentVerification() {
-  const [items, setItems] = useState(INITIAL_VERIFICATIONS);
+  useKostkuData();
+  const tenants = getTenants();
+  const items = getBills()
+    .map((bill) => toVerificationItem(bill, tenants))
+    .filter(Boolean);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [methodFilter, setMethodFilter] = useState('');
   const [previewItem, setPreviewItem] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [error, setError] = useState('');
 
-  // Hitung ringkasan dinamis berbasis baseline data bulan ini
   const pendingItems = items.filter((item) => item.status === 'menunggu');
-  const approvedNew = items.filter((item) => item.status === 'terverifikasi');
-  const rejectedNew = items.filter((item) => item.status === 'ditolak');
-
   const pendingCount = pendingItems.length;
   const pendingTotal = pendingItems.reduce((sum, item) => sum + item.amount, 0);
-
-  const approvedCount = 14 + approvedNew.length;
-  const approvedTotal =
-    16000000 + approvedNew.reduce((sum, item) => sum + item.amount, 0);
-
-  const rejectedCount = 1 + rejectedNew.length;
-  const rejectedTotal =
-    1500000 + rejectedNew.reduce((sum, item) => sum + item.amount, 0);
+  const date = new Date();
+  const currentMonth = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  const approvedItems = items.filter(
+    (item) =>
+      item.status === 'terverifikasi' &&
+      (item.verifiedAt || item.paidAt || '').startsWith(currentMonth)
+  );
+  const rejectedItems = items.filter(
+    (item) =>
+      item.status === 'ditolak' &&
+      (item.verifiedAt || item.paidAt || '').startsWith(currentMonth)
+  );
+  const approvedCount = approvedItems.length;
+  const approvedTotal = approvedItems.reduce((sum, item) => sum + item.amount, 0);
+  const rejectedCount = rejectedItems.length;
+  const rejectedTotal = rejectedItems.reduce((sum, item) => sum + item.amount, 0);
 
   const filteredItems = items.filter((item) => {
     if (statusFilter && item.status !== statusFilter) return false;
-    if (methodFilter && item.method !== methodFilter) return false;
+    if (methodFilter && item.method !== getMethodLabel(methodFilter)) return false;
 
     if (query.trim()) {
       const q = query.trim().toLowerCase();
@@ -122,15 +127,12 @@ export default function PaymentVerification() {
   });
 
   function handleApprove(target) {
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === target.id
-          ? { ...item, status: 'terverifikasi', rejectReason: '' }
-          : item
-      )
-    );
-    if (previewItem?.id === target.id) {
+    try {
+      verifyPayment(target.id, { approved: true });
+      setError('');
       setPreviewItem(null);
+    } catch (err) {
+      setError(err.message || 'Gagal memverifikasi pembayaran.');
     }
   }
 
@@ -144,19 +146,15 @@ export default function PaymentVerification() {
     if (!rejectTarget) return;
 
     const note = rejectReason.trim() || 'Bukti pembayaran tidak valid';
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === rejectTarget.id
-          ? { ...item, status: 'ditolak', rejectReason: note }
-          : item
-      )
-    );
-
-    if (previewItem?.id === rejectTarget.id) {
+    try {
+      verifyPayment(rejectTarget.id, { approved: false, note });
+      setError('');
       setPreviewItem(null);
+      setRejectTarget(null);
+      setRejectReason('');
+    } catch (err) {
+      setError(err.message || 'Gagal menolak pembayaran.');
     }
-    setRejectTarget(null);
-    setRejectReason('');
   }
 
   return (
@@ -204,6 +202,8 @@ export default function PaymentVerification() {
         </div>
       </div>
 
+      {error && <div className="tenant-form-error" role="alert">{error}</div>}
+
       <div className="verification-layout">
         <aside className="verification-sidebar" aria-label="Ringkasan Verifikasi">
           <SummaryCard
@@ -226,7 +226,7 @@ export default function PaymentVerification() {
         <section className="verification-grid" aria-label="Daftar Verifikasi Pembayaran">
           {filteredItems.length === 0 ? (
             <div className="kost-card verification-empty-card">
-              Tidak ada transaksi verifikasi yang sesuai filter.
+              Tidak ada transaksi verifikasi. Pembayaran penghuni akan muncul di sini setelah bukti dikirim.
             </div>
           ) : (
             filteredItems.map((item) => (

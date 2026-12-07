@@ -7,6 +7,7 @@ import {
   getRooms,
   normalizeRoomCode,
 } from '../../services/tenantService';
+import useKostkuData from '../../hooks/useKostkuData';
 
 const FACILITY_PRESETS = [
   'AC, Kasur, Lemari, WiFi',
@@ -21,6 +22,7 @@ function formatRupiah(value) {
 }
 
 export default function ManageRooms() {
+  useKostkuData();
   const navigate = useNavigate();
   const existingRooms = getRooms();
   const existingIds = new Set(existingRooms.map((r) => r.id));
