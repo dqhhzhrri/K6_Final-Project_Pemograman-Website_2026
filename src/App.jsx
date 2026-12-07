@@ -3,6 +3,7 @@ import AuthLayout from './layouts/AuthLayout';
 import OwnerLayout from './layouts/OwnerLayout';
 import Login from './pages/auth/Login';
 import OwnerDashboard from './pages/owner/OwnerDashboard';
+import MonthlyReport from './pages/owner/MonthlyReport';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import Button from './components/common/Button';
 import { logout } from './services/authService';
@@ -41,10 +42,7 @@ function App() {
 
         <Route path="/owner" element={<OwnerLayout />}>
           <Route path="dashboard" element={<OwnerDashboard />} />
-          <Route
-            path="keuangan"
-            element={<h2>Halaman Laporan Keuangan (Segera Dibuat)</h2>}
-          />
+          <Route path="keuangan" element={<MonthlyReport />} />
           <Route
             path="verifikasi"
             element={<h2>Halaman Verifikasi Pembayaran (Segera Dibuat)</h2>}
