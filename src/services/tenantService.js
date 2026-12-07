@@ -1,14 +1,15 @@
 const TENANTS_KEY = 'kostku_tenants';
+const ROOMS_KEY = 'kostku_rooms';
 
 const DEFAULT_AVATAR =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%23EAECEF'/%3E%3Ccircle cx='40' cy='31' r='14' fill='%239CA3AF'/%3E%3Cpath d='M16 70c2-14 12-22 24-22s22 8 24 22' fill='%239CA3AF'/%3E%3C/svg%3E";
 
 export const SEED_ROOMS = [
-  { id: 'A' },
-  { id: 'B' },
-  { id: 'C' },
-  { id: 'D' },
-  { id: 'E' },
+  { id: 'A', price: 1500000, facilities: 'AC, Kasur, Lemari, WiFi' },
+  { id: 'B', price: 1500000, facilities: 'AC, Kasur, Lemari, WiFi' },
+  { id: 'C', price: 1200000, facilities: 'Kipas Angin, Kasur, Lemari, WiFi' },
+  { id: 'D', price: 1200000, facilities: 'Kipas Angin, Kasur, Lemari, WiFi' },
+  { id: 'E', price: 1500000, facilities: 'AC, Kasur, Lemari, WiFi' },
 ];
 
 export const SEED_TENANTS = [
@@ -62,6 +63,21 @@ function writeTenants(tenants) {
   localStorage.setItem(TENANTS_KEY, JSON.stringify(tenants));
 }
 
+function readStoredRooms() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(ROOMS_KEY));
+    if (Array.isArray(raw) && raw.length > 0) return raw;
+  } catch {
+    /* data rusak: pakai seed */
+  }
+  localStorage.setItem(ROOMS_KEY, JSON.stringify(SEED_ROOMS));
+  return SEED_ROOMS;
+}
+
+function writeStoredRooms(rooms) {
+  localStorage.setItem(ROOMS_KEY, JSON.stringify(rooms));
+}
+
 export function normalizeRoomCode(roomInput) {
   return String(roomInput || '')
     .trim()
@@ -75,28 +91,77 @@ export function getTenants() {
 
 export function getRooms() {
   const tenants = readTenants();
-  const baseIds = SEED_ROOMS.map((r) => r.id);
-  const extraIds = tenants
-    .map((t) => normalizeRoomCode(t.roomCode || t.room))
-    .filter((code) => code && !baseIds.includes(code));
+  const storedRooms = readStoredRooms();
+  const knownIds = new Set(storedRooms.map((r) => normalizeRoomCode(r.id)));
 
-  const allRoomIds = [...baseIds, ...new Set(extraIds)];
+  const extraRooms = [];
+  tenants.forEach((t) => {
+    const code = normalizeRoomCode(t.roomCode || t.room);
+    if (code && !knownIds.has(code)) {
+      knownIds.add(code);
+      extraRooms.push({ id: code, price: 1500000, facilities: '' });
+    }
+  });
 
-  return allRoomIds.map((id) => {
+  const combined = [...storedRooms, ...extraRooms];
+
+  return combined.map((room) => {
+    const id = normalizeRoomCode(room.id);
     const occupant = tenants.find(
       (t) => normalizeRoomCode(t.roomCode || t.room) === id
     );
     return {
       id,
+      price: room.price ?? 1500000,
+      facilities: room.facilities ?? '',
+      note: room.note ?? '',
       status: occupant ? 'Terisi' : 'Kosong',
       tenant: occupant ? occupant.name : 'Tersedia',
     };
   });
 }
 
+export function addRoom({ roomNumber, price, facilities = '', note = '' }) {
+  const rooms = getRooms();
+  const id = normalizeRoomCode(roomNumber);
+
+  if (!id) {
+    throw new Error('Kode/nomor kamar wajib diisi.');
+  }
+
+  if (rooms.some((r) => r.id === id)) {
+    throw new Error(`Kamar ${id} sudah terdaftar.`);
+  }
+
+  const storedRooms = readStoredRooms();
+  const newRoom = {
+    id,
+    price: Number(price),
+    facilities: facilities.trim(),
+    note: note.trim(),
+  };
+
+  writeStoredRooms([...storedRooms, newRoom]);
+  return {
+    ...newRoom,
+    status: 'Kosong',
+    tenant: 'Tersedia',
+  };
+}
+
 export function addTenant({ name, roomNumber, phone, ktp, avatar }) {
   const tenants = readTenants();
   const roomCode = normalizeRoomCode(roomNumber);
+
+  // Pastikan kamar baru otomatis terdaftar di daftar kamar jika belum ada
+  const storedRooms = readStoredRooms();
+  if (!storedRooms.some((r) => normalizeRoomCode(r.id) === roomCode)) {
+    writeStoredRooms([
+      ...storedRooms,
+      { id: roomCode, price: 1500000, facilities: '' },
+    ]);
+  }
+
   const newTenant = {
     id: `tenant-${Date.now()}`,
     name: name.trim(),
