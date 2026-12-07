@@ -6,6 +6,7 @@ import OwnerDashboard from './pages/owner/OwnerDashboard';
 import MonthlyReport from './pages/owner/MonthlyReport';
 import PaymentVerification from './pages/owner/PaymentVerification';
 import ManageTenants from './pages/owner/ManageTenants';
+import ManageRooms from './pages/owner/ManageRooms';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import Button from './components/common/Button';
 import { logout } from './services/authService';
@@ -47,10 +48,7 @@ function App() {
           <Route path="keuangan" element={<MonthlyReport />} />
           <Route path="verifikasi" element={<PaymentVerification />} />
           <Route path="penghuni" element={<ManageTenants />} />
-          <Route
-            path="kamar"
-            element={<h2>Form Tambah Kamar</h2>}
-          />
+          <Route path="kamar" element={<ManageRooms />} />
           <Route
             path="tagihan"
             element={<h2>Form Catat Pemasukan / Pengeluaran</h2>}
