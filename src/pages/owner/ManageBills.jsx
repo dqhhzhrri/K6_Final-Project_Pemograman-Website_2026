@@ -1,11 +1,6 @@
 import { useState } from 'react';
 import Button from '../../components/common/Button';
-import useKostkuData from '../../hooks/useKostkuData';
-import {
-  addFinancialTransaction,
-  deleteFinancialTransaction,
-  getFinancialTransactions,
-} from '../../services/financeService';
+import { addFinancialTransaction } from '../../services/financeService';
 
 function localDateKey(date) {
   const year = date.getFullYear();
@@ -14,20 +9,13 @@ function localDateKey(date) {
   return `${year}-${month}-${day}`;
 }
 
-function formatRupiah(amount) {
-  return `Rp ${new Intl.NumberFormat('id-ID').format(amount)}`;
-}
-
 export default function ManageBills() {
-  useKostkuData();
   const [type, setType] = useState('Pemasukan');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(() => localDateKey(new Date()));
   const [error, setError] = useState('');
-
-  const transactions = getFinancialTransactions();
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -76,50 +64,6 @@ export default function ManageBills() {
           <Button type="submit" variant="primary">Simpan Transaksi</Button>
         </div>
       </form>
-
-      <section className="kost-card finance-card" aria-label="Riwayat transaksi">
-        <div className="finance-card-header">
-          <h2 className="finance-card-title">Riwayat Transaksi</h2>
-        </div>
-        <div className="finance-table-wrapper">
-          <table className="finance-table">
-            <thead>
-              <tr>
-                <th>Tanggal</th>
-                <th>Keterangan</th>
-                <th>Kategori</th>
-                <th>Nominal</th>
-                <th>Status</th>
-                <th>Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {transactions.length === 0 ? (
-                <tr><td colSpan={6} className="finance-empty-row">Belum ada transaksi.</td></tr>
-              ) : (
-                transactions.map((transaction) => (
-                  <tr key={transaction.id}>
-                    <td>{transaction.dateLabel}</td>
-                    <td>{transaction.description}</td>
-                    <td>{transaction.category}</td>
-                    <td>{formatRupiah(transaction.amount)}</td>
-                    <td>{transaction.status}</td>
-                    <td>
-                      {transaction.id.startsWith('transaction-') ? (
-                        <Button variant="outline" size="sm" onClick={() => deleteFinancialTransaction(transaction.id)}>
-                          Hapus
-                        </Button>
-                      ) : (
-                        '-'
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
     </div>
   );
 }
