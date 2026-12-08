@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { RiEyeLine, RiEyeOffLine } from '@remixicon/react';
 import Button from '../../components/common/Button';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import {
   DEMO_ACCOUNTS,
   ROLES,
@@ -23,7 +24,6 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
 
-  // Sudah login? langsung ke dashboard sesuai role.
   const session = getSession();
   if (session) return <Navigate to={homePathFor(session.role)} replace />;
 
@@ -50,6 +50,7 @@ export default function Login() {
 
   return (
     <div className="auth-card">
+      <Link to="/" className="auth-back">‹ Kembali ke beranda</Link>
       <div className="auth-brand">KostKu</div>
       <h1 className="auth-title">Masuk ke akunmu</h1>
       <p className="auth-subtitle">Pilih peran, lalu masuk dengan email dan kata sandi.</p>
