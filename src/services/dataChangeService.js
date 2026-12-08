@@ -6,12 +6,12 @@ function emitDataChange() {
   window.dispatchEvent(new Event(DATA_CHANGE_EVENT));
 }
 
+if (typeof window !== 'undefined') window.addEventListener('storage', emitDataChange);
+
 function subscribe(callback) {
   window.addEventListener(DATA_CHANGE_EVENT, callback);
-  window.addEventListener('storage', callback);
   return () => {
     window.removeEventListener(DATA_CHANGE_EVENT, callback);
-    window.removeEventListener('storage', callback);
   };
 }
 

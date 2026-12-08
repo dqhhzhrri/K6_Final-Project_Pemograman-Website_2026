@@ -12,6 +12,24 @@ export const BILL_STATUS = {
 
 export const PAYMENT_METHODS = ['qris', 'transfer', 'cash', 'ewallet'];
 
+export const METHOD_LABELS = {
+  qris: 'QRIS',
+  transfer: 'Transfer Bank',
+  ewallet: 'E-Wallet',
+  cash: 'Tunai (Cash)',
+};
+
+// data dummy 
+export const OWNER_PAYMENT_INFO = {
+  ownerName: 'Bu Kos',
+  bank: { name: 'BCA', number: '1234567890', holder: 'Bu Kos' },
+  ewallets: [
+    { name: 'DANA', number: '081234567890' },
+    { name: 'OVO', number: '081234567890' },
+    { name: 'GoPay', number: '081234567890' },
+  ],
+};
+
 const MONTH_NAMES = [
   'Januari',
   'Februari',
@@ -32,14 +50,71 @@ function createSeedBills() {
   const year = today.getFullYear();
   const monthIndex = today.getMonth();
   const month = String(monthIndex + 1).padStart(2, '0');
-  const submittedAt = new Date(year, monthIndex, 1, 9, 0).toISOString();
-  const demoTenants = [
-    { tenantId: 'tenant-1', room: 'A', name: 'Einstein', method: 'transfer' },
-    { tenantId: 'tenant-2', room: 'B', name: 'Steven', method: 'transfer' },
-    { tenantId: 'tenant-3', room: 'E', name: 'Nikola', method: 'qris' },
+  const submittedAt1 = new Date(year, monthIndex, 7, 14, 20).toISOString();
+  const submittedAt2 = new Date(year, monthIndex, 6, 10, 15).toISOString();
+  const paidAt3 = new Date(year, monthIndex, 2, 9, 0).toISOString();
+  const verifiedAt3 = new Date(year, monthIndex, 2, 11, 30).toISOString();
+  const rejectedAt4 = new Date(year, monthIndex, 4, 16, 45).toISOString();
+
+  const demoBills = [
+    {
+      tenantId: 'tenant-1',
+      room: 'A',
+      name: 'Einstein',
+      amount: 1500000,
+      status: BILL_STATUS.PENDING,
+      method: 'transfer',
+      paidAt: submittedAt1,
+      verifiedAt: null,
+      note: '',
+    },
+    {
+      tenantId: 'tenant-2',
+      room: 'B',
+      name: 'Steven',
+      amount: 1500000,
+      status: BILL_STATUS.PENDING,
+      method: 'qris',
+      paidAt: submittedAt2,
+      verifiedAt: null,
+      note: '',
+    },
+    {
+      tenantId: 'tenant-3',
+      room: 'E',
+      name: 'Nikola',
+      amount: 1500000,
+      status: BILL_STATUS.PAID,
+      method: 'ewallet',
+      paidAt: paidAt3,
+      verifiedAt: verifiedAt3,
+      note: '',
+    },
+    {
+      tenantId: 'tenant-4',
+      room: 'C',
+      name: 'Marie',
+      amount: 1200000,
+      status: BILL_STATUS.REJECTED,
+      method: 'transfer',
+      paidAt: rejectedAt4,
+      verifiedAt: null,
+      note: 'Foto bukti transfer buram, mohon unggah ulang',
+    },
+    {
+      tenantId: 'tenant-5',
+      room: 'D',
+      name: 'Galileo',
+      amount: 1200000,
+      status: BILL_STATUS.UNPAID,
+      method: null,
+      paidAt: null,
+      verifiedAt: null,
+      note: '',
+    },
   ];
 
-  let liveTenantIds = new Set(demoTenants.map((tenant) => tenant.tenantId));
+  let liveTenantIds = new Set(demoBills.map((tenant) => tenant.tenantId));
   const savedTenants = localStorage.getItem(TENANTS_KEY);
   if (savedTenants !== null) {
     try {
@@ -52,28 +127,33 @@ function createSeedBills() {
     }
   }
 
-  return demoTenants.filter((tenant) => liveTenantIds.has(tenant.tenantId)).map((tenant, index) => ({
-    id: `bill-${year}-${month}-${tenant.tenantId}`,
-    tenantId: tenant.tenantId,
-    room: tenant.room,
-    month: MONTH_NAMES[monthIndex],
-    year,
-    amount: 1500000,
-    dueDate: `${year}-${month}-01`,
-    status: BILL_STATUS.PENDING,
-    method: tenant.method,
-    proofs: [],
-    paidAt: submittedAt,
-    verifiedAt: null,
-    note: '',
-    receipt: {
-      date: `${String(index + 1).padStart(2, '0')} ${MONTH_NAMES[monthIndex]} ${year} | 09:00 WIB`,
-      reference: `DEMO-${year}${month}-${String(index + 1).padStart(4, '0')}`,
-      source: `${tenant.name.toUpperCase()} (DEMO)`,
-      txType: 'Pembayaran sewa',
-      targetBank: 'KostKu',
-    },
-  }));
+  return demoBills
+    .filter((tenant) => liveTenantIds.has(tenant.tenantId))
+    .map((tenant, index) => ({
+      id: `bill-${year}-${month}-${tenant.tenantId}`,
+      tenantId: tenant.tenantId,
+      room: tenant.room,
+      month: MONTH_NAMES[monthIndex],
+      year,
+      amount: tenant.amount,
+      dueDate: `${year}-${month}-05`,
+      status: tenant.status,
+      method: tenant.method,
+      proofs: [],
+      paidAt: tenant.paidAt,
+      verifiedAt: tenant.verifiedAt,
+      note: tenant.note,
+      history: [],
+      receipt: tenant.paidAt
+        ? {
+            date: `${String(index + 1).padStart(2, '0')} ${MONTH_NAMES[monthIndex]} ${year} | 09:00 WIB`,
+            reference: `DEMO-${year}${month}-${String(index + 1).padStart(4, '0')}`,
+            source: `${tenant.name.toUpperCase()} (DEMO)`,
+            txType: 'Pembayaran sewa',
+            targetBank: 'KostKu',
+          }
+        : null,
+    }));
 }
 
 function read() {
@@ -177,13 +257,14 @@ export function createBillForTenant({ tenantId, room, amount, date = new Date() 
     month: MONTH_NAMES[monthIndex],
     year,
     amount: Number(amount),
-    dueDate: `${year}-${month}-01`,
+    dueDate: `${year}-${month}-05`,
     status: BILL_STATUS.UNPAID,
     method: null,
     proofs: [],
     paidAt: null,
     verifiedAt: null,
     note: '',
+    history: [],
     receipt: null,
   };
   write([...bills, bill]);
@@ -196,27 +277,43 @@ export function deleteBillsForTenant(tenantId) {
   emitDataChange();
 }
 
+function withHistory(bill, entry) {
+  return [...(bill.history ?? []), { ...entry, at: new Date().toISOString() }];
+}
+
+// Penghuni: kirim pembayaran. Status jadi "menunggu" sampai pemilik memverifikasi.
 export function submitPayment(billId, { method, proofs = [] }) {
-  if (!PAYMENT_METHODS.includes(method)) {
-    throw new Error('Metode pembayaran tidak valid.');
-  }
+  const bill = getBillById(billId);
+  if (!bill) return null;
   return update(billId, {
     method,
     proofs,
     status: BILL_STATUS.PENDING,
     paidAt: new Date().toISOString(),
-    verifiedAt: null,
     note: '',
+    history: withHistory(bill, { type: 'submitted', method }),
   });
 }
 
+// Pemilik: konfirmasi pembayaran. Status jadi "lunas" atau "ditolak" sesuai keputusan pemilik. 
 export function verifyPayment(billId, { approved, note = '' }) {
-  const status = approved ? BILL_STATUS.PAID : BILL_STATUS.REJECTED;
+  const bill = getBillById(billId);
+  if (!bill) return null;
   return update(billId, {
-    status,
-    verifiedAt: approved ? new Date().toISOString() : null,
+    status: approved ? BILL_STATUS.PAID : BILL_STATUS.REJECTED,
     note: approved ? '' : note,
+    history: withHistory(bill, {
+      type: approved ? 'approved' : 'rejected',
+      note: approved ? '' : note,
+    }),
   });
+}
+
+export function getProofImageUrl(item) {
+  const firstProof = Array.isArray(item?.proofs) ? item.proofs[0] : null;
+  if (!firstProof) return null;
+  if (typeof firstProof === 'string') return firstProof;
+  return firstProof.dataUrl || firstProof.url || firstProof.preview || null;
 }
 
 export function getPendingVerifications() {
