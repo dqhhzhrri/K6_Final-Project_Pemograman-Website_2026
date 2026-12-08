@@ -4,7 +4,7 @@ import { resetDemoData as resetPaymentDemoData } from './paymentService.js';
 import { resetTenantDemoData } from './tenantService.js';
 
 const SEED_VERSION_KEY = 'kostku_seed_version';
-const CURRENT_SEED_VERSION = '2026-12-demo-v2';
+const CURRENT_SEED_VERSION = '2026-12-demo-v3';
 
 export function resetAllDemoData() {
   resetTenantDemoData();

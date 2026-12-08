@@ -1,0 +1,93 @@
+import { useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { RiBankLine, RiCashLine, RiQrCodeLine, RiWalletLine } from '@remixicon/react';
+import Button from '../../components/common/Button';
+import TenantDashboard from './TenantDashboard';
+import PaymentQRIS from './PaymentQRIS';
+import PaymentTransfer from './PaymentTransfer';
+import PaymentEWallet from './PaymentEWallet';
+import { getSession } from '../../services/authService';
+import { BILL_STATUS, getBillForTenant } from '../../services/paymentService';
+import { formatRupiah } from '../../utils/format';
+
+const METHODS = [
+  { id: 'qris', label: 'QRIS', desc: 'Scan QR lewat e-wallet atau m-banking.', Icon: RiQrCodeLine },
+  { id: 'transfer', label: 'Transfer Bank', desc: 'Transfer ke rekening pemilik kos.', Icon: RiBankLine },
+  { id: 'ewallet', label: 'E-Wallet', desc: 'Bayar via DANA, OVO, atau GoPay.', Icon: RiWalletLine },
+  { id: 'cash', label: 'Cash', desc: 'Bayar tunai langsung ke pemilik kos.', Icon: RiCashLine },
+];
+
+export default function PaymentMethod() {
+  const navigate = useNavigate();
+  const user = getSession();
+  const bill = getBillForTenant(user.id);
+  const [method, setMethod] = useState(null);
+
+  const payable =
+    bill && (bill.status === BILL_STATUS.UNPAID || bill.status === BILL_STATUS.REJECTED);
+  if (!payable) return <Navigate to="/tenant/dashboard" replace />;
+
+  return (
+    <>
+      <div className="pay-backdrop" inert aria-hidden="true">
+        <TenantDashboard />
+      </div>
+
+      <div className="pay-overlay" role="dialog" aria-modal="true" aria-labelledby="pay-title">
+        <div className="pay-modal">
+          <div className="pay-head">
+            <div>
+              <h1 id="pay-title" className="pay-title">Metode Pembayaran</h1>
+              <p className="pay-sub">Silakan pilih metode pembayaran kos kamu.</p>
+            </div>
+            <div className="pay-total">
+              <div className="pay-total-label">Total Tagihan</div>
+              <div className="pay-total-amount">{formatRupiah(bill.amount)}</div>
+            </div>
+          </div>
+
+          <div className="pay-options">
+            {METHODS.map(({ id, label, desc, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                className={`pay-option ${method === id ? 'selected' : ''}`}
+                aria-pressed={method === id}
+                onClick={() => setMethod(id)}
+              >
+                <Icon size={28} />
+                <strong>{label}</strong>
+                <span>{desc}</span>
+              </button>
+            ))}
+          </div>
+
+          {method === 'qris' && <PaymentQRIS amount={bill.amount} />}
+          {method === 'transfer' && <PaymentTransfer amount={bill.amount} />}
+          {method === 'ewallet' && <PaymentEWallet amount={bill.amount} />}
+          {method === 'cash' && (
+            <div className="pay-panel">
+              <p className="pay-panel-title">Bayar tunai ke pemilik kos</p>
+              <p className="pay-hint">
+                Serahkan uang sebesar <strong>{formatRupiah(bill.amount)}</strong> langsung kepada
+                pemilik kos. Kamu bisa mengunggah foto kwitansi sebagai bukti (opsional), lalu
+                pemilik akan mengonfirmasi pembayaranmu.
+              </p>
+            </div>
+          )}
+
+          <div className="pay-footer">
+            {method && (
+              <Button block onClick={() => navigate(`/tenant/pembayaran/bukti?metode=${method}`)}>
+                Saya Sudah Bayar
+              </Button>
+            )}
+            <Link to="/tenant/dashboard" className="pay-cancel">
+              ‹ Batalkan &amp; Kembali ke Dashboard
+            </Link>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
