@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import AuthLayout from './layouts/AuthLayout';
 import OwnerLayout from './layouts/OwnerLayout';
+import TenantLayout from './layouts/TenantLayout';
 import Login from './pages/auth/Login';
 import OwnerDashboard from './pages/owner/OwnerDashboard';
 import MonthlyReport from './pages/owner/MonthlyReport';
@@ -8,27 +9,10 @@ import PaymentVerification from './pages/owner/PaymentVerification';
 import ManageTenants from './pages/owner/ManageTenants';
 import ManageRooms from './pages/owner/ManageRooms';
 import ManageBills from './pages/owner/ManageBills';
+import TenantDashboard from './pages/tenant/TenantDashboard';
+import PaymentMethod from './pages/tenant/PaymentMethod';
+import UploadProof from './pages/tenant/UploadProof';
 import ProtectedRoute from './components/common/ProtectedRoute';
-import Button from './components/common/Button';
-import { logout } from './services/authService';
-
-function TenantPlaceholder() {
-  return (
-    <div style={{ padding: '2rem' }}>
-      <h2>Dashboard Penghuni (segera dibuat)</h2>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => {
-          logout();
-          window.location.href = '/login';
-        }}
-      >
-        Keluar
-      </Button>
-    </div>
-  );
-}
 
 function App() {
   return (
@@ -40,8 +24,12 @@ function App() {
         </Route>
 
         <Route path="/tenant" element={<ProtectedRoute role="tenant" />}>
-          <Route index element={<Navigate to="dashboard" replace />} />
-          <Route path="dashboard" element={<TenantPlaceholder />} />
+          <Route element={<TenantLayout />}>
+            <Route index element={<Navigate to="dashboard" replace />} />
+            <Route path="dashboard" element={<TenantDashboard />} />
+            <Route path="pembayaran" element={<PaymentMethod />} />
+            <Route path="pembayaran/bukti" element={<UploadProof />} />
+          </Route>
         </Route>
 
         <Route path="/owner" element={<OwnerLayout />}>
