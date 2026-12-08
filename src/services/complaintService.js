@@ -21,6 +21,16 @@ export const SEED_COMPLAINTS = [
   },
   {
     id: 'complaint-seed-2',
+    tenantId: 'tenant-5',
+    description:
+      'Bu, lampu kamar mandi di Kamar D berkedip terus dari kemarin malam. Boleh minta tolong diganti?',
+    createdAt: '2026-12-07T18:45:00+07:00',
+    status: COMPLAINT_STATUS.PENDING,
+    response: '',
+    respondedAt: null,
+  },
+  {
+    id: 'complaint-seed-3',
     tenantId: 'tenant-2',
     description:
       'Bu, AC di kamar B kurang dingin sejak kemarin sore dan agak berisik saat dinyalakan.',
@@ -30,7 +40,7 @@ export const SEED_COMPLAINTS = [
     respondedAt: '2026-12-03T16:00:00+07:00',
   },
   {
-    id: 'complaint-seed-3',
+    id: 'complaint-seed-4',
     tenantId: 'tenant-3',
     description:
       'Kran air di kamar mandi kamar E sedikit bocor, mohon bantuannya untuk dicek.',
@@ -38,6 +48,16 @@ export const SEED_COMPLAINTS = [
     status: COMPLAINT_STATUS.RESOLVED,
     response: 'Sudah diganti kran baru oleh tukang hari ini. Terima kasih laporannya.',
     respondedAt: '2026-11-24T15:45:00+07:00',
+  },
+  {
+    id: 'complaint-seed-5',
+    tenantId: 'tenant-4',
+    description:
+      'WiFi di area Kamar C sempat putus-putus malam ini, apakah sedang ada gangguan?',
+    createdAt: '2025-12-15T20:10:00+07:00',
+    status: COMPLAINT_STATUS.RESOLVED,
+    response: 'Router sudah di-restart dan jaringan kembali normal ya.',
+    respondedAt: '2025-12-15T20:40:00+07:00',
   },
 ];
 
@@ -130,4 +150,8 @@ export function deleteComplaintsForTenant(tenantId) {
   writeComplaints(
     readComplaints().filter((complaint) => complaint.tenantId !== tenantId)
   );
+}
+
+export function resetComplaintDemoData() {
+  writeComplaints(SEED_COMPLAINTS);
 }
