@@ -21,6 +21,8 @@ import RouteErrorPage from './components/common/RouteErrorPage';
 import Button from './components/common/Button';
 import { getSession, homePathFor, logout } from './services/authService';
 import Profile from './pages/tenant/Profile';
+import Landing from './pages/Landing';
+
 
 function TenantPlaceholder() {
   return (
@@ -57,7 +59,7 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Navigate to="/login" replace />} />
+        <Route path="/" element={<Landing />} />
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<Login />} />
         </Route>
