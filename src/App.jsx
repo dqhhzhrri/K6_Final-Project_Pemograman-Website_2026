@@ -67,7 +67,6 @@ function App() {
             <Route path="pembayaran" element={<PaymentMethod />} />
             <Route path="tagihan" element={<BillDetail />} />
             <Route path="riwayat" element={<PaymentHistory />} />
-            <Route path="komplain" element={<Complaint />} />
             <Route path="pembayaran/bukti" element={<UploadProof />} />
           </Route>
         </Route>
