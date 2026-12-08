@@ -1,15 +1,13 @@
+import { RiZoomInLine } from '@remixicon/react';
+import { getProofImageUrl } from '../../services/paymentService';
+
 function formatRupiah(amount) {
   return `Rp ${new Intl.NumberFormat('id-ID').format(amount)}`;
 }
 
-export function ReceiptPreview({ receipt, onClick }) {
+function ReceiptCardContent({ receipt, amount, enlarged = false }) {
   return (
-    <button
-      type="button"
-      className="receipt-preview-btn"
-      onClick={onClick}
-      aria-label={`Lihat bukti transfer ${receipt.reference}`}
-    >
+    <div className={enlarged ? 'receipt-zoom-card-inner' : ''}>
       <div className="receipt-scallop-top" aria-hidden="true" />
       <div className="receipt-body">
         <div className="receipt-brand">
@@ -18,6 +16,12 @@ export function ReceiptPreview({ receipt, onClick }) {
         <div className="receipt-status-title">Transaksi Berhasil</div>
 
         <div className="receipt-detail-grid">
+          {enlarged && Number(amount) > 0 && (
+            <div className="receipt-detail-row">
+              <span>Nominal</span>
+              <span>{formatRupiah(amount)}</span>
+            </div>
+          )}
           <div className="receipt-detail-row">
             <span>Tanggal</span>
             <span>{receipt.date}</span>
@@ -41,6 +45,63 @@ export function ReceiptPreview({ receipt, onClick }) {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+export function ReceiptPreview({
+  receipt,
+  proofImageUrl = null,
+  amount = 0,
+  enlarged = false,
+  zoom = 1,
+  onClick,
+}) {
+  if (enlarged) {
+    if (proofImageUrl) {
+      return (
+        <img
+          src={proofImageUrl}
+          alt={`Bukti pembayaran ${receipt?.reference || ''}`}
+          className="receipt-zoom-image"
+          style={{ width: `${Math.round(zoom * 100)}%` }}
+          onClick={onClick}
+        />
+      );
+    }
+
+    return (
+      <div
+        className="receipt-zoom-card"
+        style={{ fontSize: `${16 * zoom}px` }}
+        onClick={onClick}
+        title="Klik untuk memperbesar / perkecil"
+      >
+        <ReceiptCardContent receipt={receipt} amount={amount} enlarged />
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      className="receipt-preview-btn"
+      onClick={onClick}
+      aria-label={`Perbesar bukti transfer ${receipt.reference}`}
+    >
+      <span className="receipt-zoom-hint" aria-hidden="true">
+        <RiZoomInLine size={14} />
+        Perbesar
+      </span>
+      {proofImageUrl ? (
+        <img
+          src={proofImageUrl}
+          alt={`Bukti pembayaran ${receipt.reference}`}
+          className="receipt-proof-img"
+        />
+      ) : (
+        <ReceiptCardContent receipt={receipt} amount={amount} />
+      )}
     </button>
   );
 }
@@ -53,6 +114,7 @@ export default function VerificationCard({
 }) {
   const isPending = item.status === 'menunggu';
   const isApproved = item.status === 'terverifikasi';
+  const proofImageUrl = getProofImageUrl(item);
 
   return (
     <article className="kost-card verification-card">
@@ -82,6 +144,8 @@ export default function VerificationCard({
 
       <ReceiptPreview
         receipt={item.receipt}
+        proofImageUrl={proofImageUrl}
+        amount={item.amount}
         onClick={() => onPreviewReceipt?.(item)}
       />
 
