@@ -43,7 +43,7 @@ export default function OwnerDashboard() {
   const rooms = getRooms();
   const tenants = getTenants();
   const complaints = getComplaints();
-  const openComplaints = complaints.filter((complaint) => complaint.status === 'Menunggu');
+  const openComplaints = complaints.filter((complaint) => complaint.status !== 'Selesai');
   const monthlyFinance = getMonthlyFinancialSummary(now);
   const overdueSummary = getOverdueBillSummary(now);
 
@@ -386,7 +386,7 @@ export default function OwnerDashboard() {
                       <span className="verification-user-meta">{complaint.status}</span>
                     </div>
                     <div className="finance-modal-actions">
-                      {complaint.status === 'Menunggu' && (
+                      {complaint.status !== 'Selesai' && (
                         <Button
                           variant="outline"
                           size="sm"
