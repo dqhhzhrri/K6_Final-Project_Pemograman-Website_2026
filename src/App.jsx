@@ -20,6 +20,7 @@ import ManageComplaints from './pages/owner/ManageComplaints';
 import RouteErrorPage from './components/common/RouteErrorPage';
 import Button from './components/common/Button';
 import { getSession, homePathFor, logout } from './services/authService';
+import Profile from './pages/tenant/Profile';
 
 function TenantPlaceholder() {
   return (
@@ -70,6 +71,7 @@ function App() {
             <Route path="riwayat" element={<PaymentHistory />} />
             <Route path="komplain" element={<Complaint />} />
             <Route path="pembayaran/bukti" element={<UploadProof />} />
+            <Route path="profil" element={<Profile />} />
           </Route>
         </Route>
 
