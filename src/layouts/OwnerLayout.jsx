@@ -3,11 +3,13 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   RiEmotionHappyLine,
   RiLogoutBoxRLine,
-  RiNotification4Line,
+  RiRefreshLine,
   RiShieldUserLine,
   RiUserLine,
 } from '@remixicon/react';
+import NotificationMenu from '../components/owner/NotificationMenu';
 import { ROLES, getSession, logout } from '../services/authService';
+import { resetAllDemoData } from '../services/demoSeedService';
 
 function formatRoleLabel(role) {
   if (role === ROLES.OWNER) return 'Pemilik';
@@ -53,6 +55,11 @@ export default function OwnerLayout() {
     navigate('/login', { replace: true });
   }
 
+  function handleResetDemo() {
+    resetAllDemoData();
+    setProfileOpen(false);
+  }
+
   return (
     <div>
       <header className="owner-navbar">
@@ -79,13 +86,17 @@ export default function OwnerLayout() {
             >
               Verifikasi
             </NavLink>
+            <NavLink
+              to="/owner/komplain"
+              className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
+            >
+              Komplain
+            </NavLink>
           </nav>
         </div>
 
         <div className="navbar-right">
-          <button type="button" className="icon-btn" aria-label="Notifikasi">
-            <RiNotification4Line size={22} color="rgba(34,37,42,1)" />
-          </button>
+          <NotificationMenu />
 
           <div className="profile-menu-wrapper" ref={menuRef}>
             <button
@@ -125,14 +136,25 @@ export default function OwnerLayout() {
                   <span className="profile-popup-role-badge">{roleLabel}</span>
                 </div>
 
-                <button
-                  type="button"
-                  className="profile-logout-btn"
-                  onClick={handleLogout}
-                >
-                  <RiLogoutBoxRLine size={18} aria-hidden="true" />
-                  Logout
-                </button>
+                <div className="profile-popup-actions">
+                  <button
+                    type="button"
+                    className="profile-reset-btn"
+                    onClick={handleResetDemo}
+                  >
+                    <RiRefreshLine size={18} aria-hidden="true" />
+                    Reset Data Demo
+                  </button>
+
+                  <button
+                    type="button"
+                    className="profile-logout-btn"
+                    onClick={handleLogout}
+                  >
+                    <RiLogoutBoxRLine size={18} aria-hidden="true" />
+                    Logout
+                  </button>
+                </div>
               </div>
             )}
           </div>
