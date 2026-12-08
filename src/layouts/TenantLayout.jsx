@@ -1,38 +1,39 @@
+import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { RiLogoutBoxRLine } from '@remixicon/react';
-import Button from '../components/common/Button';
+import { RiLogoutBoxRLine, RiMenuLine } from '@remixicon/react';
+import TenantNotification from '../components/tenant/TenantNotification';
 import { getSession, logout } from '../services/authService';
 import '../styles/tenant.css';
+
+const MENU = [['dashboard', 'Beranda'], ['tagihan', 'Tagihan'], ['riwayat', 'Riwayat'], ['komplain', 'Komplain']];
 
 export default function TenantLayout() {
   const navigate = useNavigate();
   const user = getSession();
-
-  function handleLogout() {
-    logout();
-    navigate('/login', { replace: true });
-  }
+  const [open, setOpen] = useState(false);
 
   return (
     <div className="tenant-shell">
-      <header className="tenant-header">
+      {open && <div className="side-shade" onClick={() => setOpen(false)} />}
+      <aside className={`side ${open ? 'open' : ''}`}>
         <div className="tenant-brand">KostKu</div>
-
-        <nav className="tenant-nav">
-          <NavLink to="/tenant/dashboard">Beranda</NavLink>
+        <nav>
+          {MENU.map(([path, label]) => (
+            <NavLink key={path} to={`/tenant/${path}`} onClick={() => setOpen(false)}>{label}</NavLink>
+          ))}
         </nav>
-
-        <div className="tenant-user">
-          <span className="tenant-user-name">{user?.name}</span>
-          <Button variant="outline" size="sm" onClick={handleLogout}>
-            <RiLogoutBoxRLine size={16} /> Keluar
-          </Button>
-        </div>
-      </header>
-
-      <main className="tenant-main">
-        <Outlet />
-      </main>
+        <button type="button" className="side-logout" onClick={() => { logout(); navigate('/login', { replace: true }); }}>
+          <RiLogoutBoxRLine size={18} /> Keluar
+        </button>
+      </aside>
+      <div className="side-content">
+        <header className="side-top">
+          <button type="button" className="side-burger" aria-label="Buka menu" onClick={() => setOpen(true)}><RiMenuLine /></button>
+          <span>{user.name}</span>
+          <TenantNotification />
+        </header>
+        <main className="tenant-main"><Outlet /></main>
+      </div>
     </div>
   );
 }
