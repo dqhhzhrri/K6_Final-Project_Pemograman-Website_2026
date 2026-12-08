@@ -280,6 +280,13 @@ export function verifyPayment(billId, { approved, note = '' }) {
   });
 }
 
+export function getProofImageUrl(item) {
+  const firstProof = Array.isArray(item?.proofs) ? item.proofs[0] : null;
+  if (!firstProof) return null;
+  if (typeof firstProof === 'string') return firstProof;
+  return firstProof.dataUrl || firstProof.url || firstProof.preview || null;
+}
+
 export function getPendingVerifications() {
   return getBills().filter((bill) => bill.status === BILL_STATUS.PENDING);
 }

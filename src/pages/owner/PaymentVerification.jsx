@@ -1,10 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { RiSearchLine } from '@remixicon/react';
+import {
+  RiRefreshLine,
+  RiSearchLine,
+  RiZoomInLine,
+  RiZoomOutLine,
+} from '@remixicon/react';
 import SummaryCard from '../../components/owner/SummaryCard';
 import VerificationCard, { ReceiptPreview } from '../../components/owner/VerificationCard';
 import Button from '../../components/common/Button';
-import { BILL_STATUS, getBills, verifyPayment } from '../../services/paymentService';
+import {
+  BILL_STATUS,
+  getBills,
+  getProofImageUrl,
+  verifyPayment,
+} from '../../services/paymentService';
 import { getTenants } from '../../services/tenantService';
 import useKostkuData from '../../hooks/useKostkuData';
 
@@ -88,6 +98,7 @@ export default function PaymentVerification() {
   const [methodFilter, setMethodFilter] = useState('');
   const [previewBillId, setPreviewBillId] = useState(null);
   const [dismissedFocusKey, setDismissedFocusKey] = useState(null);
+  const [zoomLevel, setZoomLevel] = useState(1.25);
   const [rejectTarget, setRejectTarget] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
   const [error, setError] = useState('');
@@ -101,12 +112,52 @@ export default function PaymentVerification() {
   const previewItem =
     items.find((item) => item.id === (previewBillId ?? routeFocusBillId)) || null;
 
+  function openPreviewModal(selected) {
+    setPreviewBillId(selected.id);
+    setZoomLevel(1.25);
+  }
+
   function closePreviewModal() {
     setPreviewBillId(null);
+    setZoomLevel(1.25);
     if (location.state?.focusAt) {
       setDismissedFocusKey(location.state.focusAt);
     }
   }
+
+  function handleZoomOut() {
+    setZoomLevel((prev) => Math.max(0.75, Number((prev - 0.25).toFixed(2))));
+  }
+
+  function handleZoomIn() {
+    setZoomLevel((prev) => Math.min(2.25, Number((prev + 0.25).toFixed(2))));
+  }
+
+  function handleToggleZoom() {
+    setZoomLevel((prev) => (prev >= 1.5 ? 1 : 1.75));
+  }
+
+  useEffect(() => {
+    if (!previewItem && !rejectTarget) return undefined;
+
+    function handleKeyDown(event) {
+      if (event.key !== 'Escape') return;
+      if (rejectTarget) {
+        setRejectTarget(null);
+        return;
+      }
+      if (previewItem) {
+        setPreviewBillId(null);
+        setZoomLevel(1.25);
+        if (location.state?.focusAt) {
+          setDismissedFocusKey(location.state.focusAt);
+        }
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [previewItem, rejectTarget, location.state?.focusAt]);
 
   const pendingItems = items.filter((item) => item.status === 'menunggu');
   const pendingCount = pendingItems.length;
@@ -254,7 +305,7 @@ export default function PaymentVerification() {
                 item={item}
                 onApprove={handleApprove}
                 onReject={openRejectModal}
-                onPreviewReceipt={(selected) => setPreviewBillId(selected.id)}
+                onPreviewReceipt={openPreviewModal}
               />
             ))
           )}
@@ -270,43 +321,95 @@ export default function PaymentVerification() {
           onClick={closePreviewModal}
         >
           <div
-            className="kost-card finance-modal"
+            className="kost-card finance-modal receipt-zoom-modal"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="finance-modal-header">
-              <h3 id="receipt-modal-title" className="finance-modal-title">
-                Bukti Transfer — {previewItem.name} ({previewItem.room})
-              </h3>
+            <div className="receipt-zoom-toolbar">
+              <div>
+                <h3 id="receipt-modal-title" className="finance-modal-title">
+                  Bukti Pembayaran — {previewItem.name} ({previewItem.room})
+                </h3>
+                <p className="verification-user-meta">
+                  {previewItem.method} • {previewItem.submittedAt}
+                </p>
+              </div>
+
+              <div className="receipt-zoom-controls" role="group" aria-label="Kontrol perbesaran bukti">
+                <button
+                  type="button"
+                  className="receipt-zoom-btn"
+                  aria-label="Perkecil bukti pembayaran"
+                  onClick={handleZoomOut}
+                  disabled={zoomLevel <= 0.75}
+                >
+                  <RiZoomOutLine size={16} />
+                </button>
+                <span className="receipt-zoom-percent">
+                  {Math.round(zoomLevel * 100)}%
+                </span>
+                <button
+                  type="button"
+                  className="receipt-zoom-btn"
+                  aria-label="Perbesar bukti pembayaran"
+                  onClick={handleZoomIn}
+                  disabled={zoomLevel >= 2.25}
+                >
+                  <RiZoomInLine size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="receipt-zoom-btn"
+                  aria-label="Reset ukuran bukti"
+                  onClick={() => setZoomLevel(1)}
+                >
+                  <RiRefreshLine size={15} />
+                </button>
+              </div>
             </div>
 
-            <ReceiptPreview receipt={previewItem.receipt} />
+            <div className="receipt-zoom-stage">
+              <ReceiptPreview
+                receipt={previewItem.receipt}
+                proofImageUrl={getProofImageUrl(previewItem)}
+                amount={previewItem.amount}
+                enlarged
+                zoom={zoomLevel}
+                onClick={handleToggleZoom}
+              />
+            </div>
 
-            <div className="finance-modal-actions" style={{ marginTop: '1rem' }}>
-              {previewItem.status === 'menunggu' && (
-                <>
-                  <button
-                    type="button"
-                    className="verify-action-btn reject"
-                    onClick={() => openRejectModal(previewItem)}
-                  >
-                    Tolak
-                  </button>
-                  <button
-                    type="button"
-                    className="verify-action-btn approve"
-                    onClick={() => handleApprove(previewItem)}
-                  >
-                    Terima
-                  </button>
-                </>
-              )}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={closePreviewModal}
-              >
-                Tutup
-              </Button>
+            <div className="receipt-zoom-footer">
+              <span className="k-field-hint">
+                Klik bukti pembayaran atau gunakan tombol +/- untuk memperbesar detail.
+              </span>
+
+              <div className="finance-modal-actions">
+                {previewItem.status === 'menunggu' && (
+                  <>
+                    <button
+                      type="button"
+                      className="verify-action-btn reject"
+                      onClick={() => openRejectModal(previewItem)}
+                    >
+                      Tolak
+                    </button>
+                    <button
+                      type="button"
+                      className="verify-action-btn approve"
+                      onClick={() => handleApprove(previewItem)}
+                    >
+                      Terima
+                    </button>
+                  </>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={closePreviewModal}
+                >
+                  Tutup
+                </Button>
+              </div>
             </div>
           </div>
         </div>
