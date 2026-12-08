@@ -14,6 +14,7 @@ import PaymentMethod from './pages/tenant/PaymentMethod';
 import UploadProof from './pages/tenant/UploadProof';
 import BillDetail from './pages/tenant/BillDetail';
 import PaymentHistory from './pages/tenant/PaymentHistory';
+import Complaint from './pages/tenant/Complaint';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import ManageComplaints from './pages/owner/ManageComplaints';
 import RouteErrorPage from './components/common/RouteErrorPage';
@@ -67,6 +68,7 @@ function App() {
             <Route path="pembayaran" element={<PaymentMethod />} />
             <Route path="tagihan" element={<BillDetail />} />
             <Route path="riwayat" element={<PaymentHistory />} />
+            <Route path="komplain" element={<Complaint />} />
             <Route path="pembayaran/bukti" element={<UploadProof />} />
           </Route>
         </Route>
