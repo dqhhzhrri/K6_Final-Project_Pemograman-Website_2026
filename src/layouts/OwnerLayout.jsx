@@ -3,10 +3,10 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   RiEmotionHappyLine,
   RiLogoutBoxRLine,
-  RiNotification4Line,
   RiShieldUserLine,
   RiUserLine,
 } from '@remixicon/react';
+import NotificationMenu from '../components/owner/NotificationMenu';
 import { ROLES, getSession, logout } from '../services/authService';
 
 function formatRoleLabel(role) {
@@ -89,9 +89,7 @@ export default function OwnerLayout() {
         </div>
 
         <div className="navbar-right">
-          <button type="button" className="icon-btn" aria-label="Notifikasi">
-            <RiNotification4Line size={22} color="rgba(34,37,42,1)" />
-          </button>
+          <NotificationMenu />
 
           <div className="profile-menu-wrapper" ref={menuRef}>
             <button
