@@ -16,3 +16,16 @@ export async function compressImage(file, maxSize = 1024, quality = 0.7) {
   bitmap.close();
   return canvas.toDataURL('image/jpeg', quality);
 }
+export async function makeAvatar(file, size = 256, quality = 0.8) {
+  const bitmap = await createImageBitmap(file);
+  const side = Math.min(bitmap.width, bitmap.height);
+  const sx = (bitmap.width - side) / 2;
+  const sy = (bitmap.height - side) / 2;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  canvas.getContext('2d').drawImage(bitmap, sx, sy, side, side, 0, 0, size, size);
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg', quality);
+}
