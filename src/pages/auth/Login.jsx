@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
 import { RiEyeLine, RiEyeOffLine } from '@remixicon/react';
 import Button from '../../components/common/Button';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
