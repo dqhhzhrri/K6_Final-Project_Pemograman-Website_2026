@@ -79,6 +79,12 @@ export default function OwnerLayout() {
             >
               Verifikasi
             </NavLink>
+            <NavLink
+              to="/owner/komplain"
+              className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
+            >
+              Komplain
+            </NavLink>
           </nav>
         </div>
 
