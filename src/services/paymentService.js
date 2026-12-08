@@ -12,6 +12,24 @@ export const BILL_STATUS = {
 
 export const PAYMENT_METHODS = ['qris', 'transfer', 'cash', 'ewallet'];
 
+export const METHOD_LABELS = {
+  qris: 'QRIS',
+  transfer: 'Transfer Bank',
+  ewallet: 'E-Wallet',
+  cash: 'Tunai (Cash)',
+};
+
+// data dummy 
+export const OWNER_PAYMENT_INFO = {
+  ownerName: 'Bu Kos',
+  bank: { name: 'BCA', number: '1234567890', holder: 'Bu Kos' },
+  ewallets: [
+    { name: 'DANA', number: '081234567890' },
+    { name: 'OVO', number: '081234567890' },
+    { name: 'GoPay', number: '081234567890' },
+  ],
+};
+
 const MONTH_NAMES = [
   'Januari',
   'Februari',
@@ -66,6 +84,7 @@ function createSeedBills() {
     paidAt: submittedAt,
     verifiedAt: null,
     note: '',
+    history: [],
     receipt: {
       date: `${String(index + 1).padStart(2, '0')} ${MONTH_NAMES[monthIndex]} ${year} | 09:00 WIB`,
       reference: `DEMO-${year}${month}-${String(index + 1).padStart(4, '0')}`,
@@ -184,6 +203,7 @@ export function createBillForTenant({ tenantId, room, amount, date = new Date() 
     paidAt: null,
     verifiedAt: null,
     note: '',
+    history: [],
     receipt: null,
   };
   write([...bills, bill]);
@@ -196,26 +216,35 @@ export function deleteBillsForTenant(tenantId) {
   emitDataChange();
 }
 
+function withHistory(bill, entry) {
+  return [...(bill.history ?? []), { ...entry, at: new Date().toISOString() }];
+}
+
+// Penghuni: kirim pembayaran. Status jadi "menunggu" sampai pemilik memverifikasi.
 export function submitPayment(billId, { method, proofs = [] }) {
-  if (!PAYMENT_METHODS.includes(method)) {
-    throw new Error('Metode pembayaran tidak valid.');
-  }
+  const bill = getBillById(billId);
+  if (!bill) return null;
   return update(billId, {
     method,
     proofs,
     status: BILL_STATUS.PENDING,
     paidAt: new Date().toISOString(),
-    verifiedAt: null,
     note: '',
+    history: withHistory(bill, { type: 'submitted', method }),
   });
 }
 
+// Pemilik: konfirmasi pembayaran. Status jadi "lunas" atau "ditolak" sesuai keputusan pemilik. 
 export function verifyPayment(billId, { approved, note = '' }) {
-  const status = approved ? BILL_STATUS.PAID : BILL_STATUS.REJECTED;
+  const bill = getBillById(billId);
+  if (!bill) return null;
   return update(billId, {
-    status,
-    verifiedAt: approved ? new Date().toISOString() : null,
+    status: approved ? BILL_STATUS.PAID : BILL_STATUS.REJECTED,
     note: approved ? '' : note,
+    history: withHistory(bill, {
+      type: approved ? 'approved' : 'rejected',
+      note: approved ? '' : note,
+    }),
   });
 }
 
