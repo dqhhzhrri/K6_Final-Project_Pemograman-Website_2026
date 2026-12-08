@@ -13,6 +13,42 @@ import TenantDashboard from './pages/tenant/TenantDashboard';
 import PaymentMethod from './pages/tenant/PaymentMethod';
 import UploadProof from './pages/tenant/UploadProof';
 import ProtectedRoute from './components/common/ProtectedRoute';
+import ManageComplaints from './pages/owner/ManageComplaints';
+import ProtectedRoute from './components/common/ProtectedRoute';
+import RouteErrorPage from './components/common/RouteErrorPage';
+import Button from './components/common/Button';
+import { getSession, homePathFor, logout } from './services/authService';
+
+function TenantPlaceholder() {
+  return (
+    <div style={{ padding: '2rem' }}>
+      <h2>Dashboard Penghuni (segera dibuat)</h2>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          logout();
+          window.location.href = '/login';
+        }}
+      >
+        Keluar
+      </Button>
+    </div>
+  );
+}
+
+function NotFoundPage() {
+  const session = getSession();
+
+  return (
+    <RouteErrorPage
+      statusCode="404"
+      title="Halaman Tidak Ditemukan"
+      description="Halaman yang kamu cari tidak tersedia atau alamatnya salah."
+      to={session ? homePathFor(session.role) : '/login'}
+    />
+  );
+}
 
 function App() {
   return (
@@ -32,14 +68,19 @@ function App() {
           </Route>
         </Route>
 
-        <Route path="/owner" element={<OwnerLayout />}>
-          <Route path="dashboard" element={<OwnerDashboard />} />
-          <Route path="keuangan" element={<MonthlyReport />} />
-          <Route path="verifikasi" element={<PaymentVerification />} />
-          <Route path="penghuni" element={<ManageTenants />} />
-          <Route path="kamar" element={<ManageRooms />} />
-          <Route path="tagihan" element={<ManageBills />} />
+        <Route path="/owner" element={<ProtectedRoute role="owner" />}>
+          <Route element={<OwnerLayout />}>
+            <Route path="dashboard" element={<OwnerDashboard />} />
+            <Route path="keuangan" element={<MonthlyReport />} />
+            <Route path="verifikasi" element={<PaymentVerification />} />
+            <Route path="komplain" element={<ManageComplaints />} />
+            <Route path="penghuni" element={<ManageTenants />} />
+            <Route path="kamar" element={<ManageRooms />} />
+            <Route path="tagihan" element={<ManageBills />} />
+          </Route>
         </Route>
+
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
   );
