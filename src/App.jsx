@@ -14,7 +14,6 @@ import PaymentMethod from './pages/tenant/PaymentMethod';
 import UploadProof from './pages/tenant/UploadProof';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import ManageComplaints from './pages/owner/ManageComplaints';
-import ProtectedRoute from './components/common/ProtectedRoute';
 import RouteErrorPage from './components/common/RouteErrorPage';
 import Button from './components/common/Button';
 import { getSession, homePathFor, logout } from './services/authService';
