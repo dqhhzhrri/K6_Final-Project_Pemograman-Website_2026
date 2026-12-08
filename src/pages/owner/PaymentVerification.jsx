@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { RiSearchLine } from '@remixicon/react';
 import SummaryCard from '../../components/owner/SummaryCard';
 import VerificationCard, { ReceiptPreview } from '../../components/owner/VerificationCard';
@@ -77,6 +78,7 @@ function toVerificationItem(bill, tenants) {
 
 export default function PaymentVerification() {
   useKostkuData();
+  const location = useLocation();
   const tenants = getTenants();
   const items = getBills()
     .map((bill) => toVerificationItem(bill, tenants))
@@ -84,10 +86,27 @@ export default function PaymentVerification() {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [methodFilter, setMethodFilter] = useState('');
-  const [previewItem, setPreviewItem] = useState(null);
+  const [previewBillId, setPreviewBillId] = useState(null);
+  const [dismissedFocusKey, setDismissedFocusKey] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
   const [error, setError] = useState('');
+
+  const routeFocusBillId =
+    location.state?.focusBillId &&
+    location.state?.focusAt !== dismissedFocusKey
+      ? location.state.focusBillId
+      : null;
+
+  const previewItem =
+    items.find((item) => item.id === (previewBillId ?? routeFocusBillId)) || null;
+
+  function closePreviewModal() {
+    setPreviewBillId(null);
+    if (location.state?.focusAt) {
+      setDismissedFocusKey(location.state.focusAt);
+    }
+  }
 
   const pendingItems = items.filter((item) => item.status === 'menunggu');
   const pendingCount = pendingItems.length;
@@ -130,7 +149,7 @@ export default function PaymentVerification() {
     try {
       verifyPayment(target.id, { approved: true });
       setError('');
-      setPreviewItem(null);
+      closePreviewModal();
     } catch (err) {
       setError(err.message || 'Gagal memverifikasi pembayaran.');
     }
@@ -149,7 +168,7 @@ export default function PaymentVerification() {
     try {
       verifyPayment(rejectTarget.id, { approved: false, note });
       setError('');
-      setPreviewItem(null);
+      closePreviewModal();
       setRejectTarget(null);
       setRejectReason('');
     } catch (err) {
@@ -235,7 +254,7 @@ export default function PaymentVerification() {
                 item={item}
                 onApprove={handleApprove}
                 onReject={openRejectModal}
-                onPreviewReceipt={setPreviewItem}
+                onPreviewReceipt={(selected) => setPreviewBillId(selected.id)}
               />
             ))
           )}
@@ -248,7 +267,7 @@ export default function PaymentVerification() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="receipt-modal-title"
-          onClick={() => setPreviewItem(null)}
+          onClick={closePreviewModal}
         >
           <div
             className="kost-card finance-modal"
@@ -284,7 +303,7 @@ export default function PaymentVerification() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setPreviewItem(null)}
+                onClick={closePreviewModal}
               >
                 Tutup
               </Button>

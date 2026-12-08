@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { RiSearchLine } from '@remixicon/react';
 import ComplaintCard from '../../components/owner/ComplaintCard';
 import ComplaintDetailModal from '../../components/owner/ComplaintDetailModal';
@@ -43,10 +44,12 @@ function toComplaintCardItem(complaint, tenants) {
 
 export default function ManageComplaints() {
   useKostkuData();
+  const location = useLocation();
   const [query, setQuery] = useState('');
   const [selectedMonth, setSelectedMonth] = useState('');
   const [selectedYear, setSelectedYear] = useState('');
   const [selectedId, setSelectedId] = useState(null);
+  const [dismissedFocusKey, setDismissedFocusKey] = useState(null);
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -78,14 +81,28 @@ export default function ManageComplaints() {
     return true;
   });
 
-  const activeComplaint = complaints.find((item) => item.id === selectedId) || null;
+  const routeFocusId =
+    location.state?.focusComplaintId &&
+    location.state?.focusAt !== dismissedFocusKey
+      ? location.state.focusComplaintId
+      : null;
+
+  const activeComplaint =
+    complaints.find((item) => item.id === (selectedId ?? routeFocusId)) || null;
+
+  function closeComplaintModal() {
+    setSelectedId(null);
+    if (location.state?.focusAt) {
+      setDismissedFocusKey(location.state.focusAt);
+    }
+  }
 
   function handleRespond(complaintId, payload) {
     try {
       const target = complaints.find((item) => item.id === complaintId);
       const updated = respondComplaint(complaintId, payload);
       setErrorMessage('');
-      setSelectedId(null);
+      closeComplaintModal();
       setFeedbackMessage(
         `Tanggapan untuk ${target?.tenantName || 'penghuni'} berhasil disimpan (Status: ${updated.status}).`
       );
@@ -178,7 +195,7 @@ export default function ManageComplaints() {
       <ComplaintDetailModal
         key={activeComplaint?.id || 'closed'}
         complaint={activeComplaint}
-        onClose={() => setSelectedId(null)}
+        onClose={closeComplaintModal}
         onSubmitResponse={handleRespond}
       />
     </div>
