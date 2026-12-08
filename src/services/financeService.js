@@ -4,15 +4,81 @@ import { emitDataChange } from './dataChangeService.js';
 
 const TRANSACTIONS_KEY = 'kostku_transactions';
 
+function createSeedTransactions() {
+  const year = new Date().getFullYear();
+  const currentMonth = new Date().getMonth() + 1;
+  const rows = [];
+
+  for (let m = 1; m <= 12; m += 1) {
+    if (m > currentMonth) break;
+    const mm = String(m).padStart(2, '0');
+
+    if (m < currentMonth) {
+      rows.push({
+        id: `seed-tx-${year}-${mm}-rent`,
+        description: `Rekap Sewa Kamar Bulanan (${mm}/${year})`,
+        category: 'Sewa Bulanan',
+        amount: m % 2 === 0 ? 6900000 : 5700000,
+        status: 'Pemasukan',
+        date: `${year}-${mm}-05`,
+      });
+    } else {
+      rows.push({
+        id: `seed-tx-${year}-${mm}-laundry`,
+        description: 'Tambahan Layanan Laundry & Parkir',
+        category: 'Layanan Tambahan',
+        amount: 350000,
+        status: 'Pemasukan',
+        date: `${year}-${mm}-03`,
+      });
+    }
+
+    rows.push(
+      {
+        id: `seed-tx-${year}-${mm}-listrik`,
+        description: 'Tagihan Listrik PLN & Air PDAM',
+        category: 'Utilitas',
+        amount: 950000,
+        status: 'Pengeluaran',
+        date: `${year}-${mm}-06`,
+      },
+      {
+        id: `seed-tx-${year}-${mm}-wifi`,
+        description: 'Langganan WiFi & Kebersihan Kost',
+        category: 'Operasional',
+        amount: 450000,
+        status: 'Pengeluaran',
+        date: `${year}-${mm}-08`,
+      }
+    );
+  }
+
+  rows.push({
+    id: `seed-tx-${year - 1}-12-rent`,
+    description: 'Rekap Sewa Kamar Akhir Tahun',
+    category: 'Sewa Bulanan',
+    amount: 5400000,
+    status: 'Pemasukan',
+    date: `${year - 1}-12-05`,
+  });
+
+  return rows;
+}
+
 function readTransactions() {
   try {
     const data = JSON.parse(localStorage.getItem(TRANSACTIONS_KEY));
     if (Array.isArray(data)) return data;
   } catch {
-    // Invalid saved data is replaced with an empty list.
+    // Invalid saved data is replaced with seed transactions.
   }
-  localStorage.setItem(TRANSACTIONS_KEY, JSON.stringify([]));
-  return [];
+  const seed = createSeedTransactions();
+  localStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(seed));
+  return seed;
+}
+
+export function resetFinanceDemoData() {
+  writeTransactions(createSeedTransactions());
 }
 function writeTransactions(transactions) {
   localStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(transactions));
