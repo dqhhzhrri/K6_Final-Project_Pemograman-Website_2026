@@ -326,3 +326,27 @@
   .pay-options { grid-template-columns: 1fr; }
   .pay-modal { padding: 1.25rem; }
 }
+/* === Sidebar, lonceng, komplain === */
+.side { position: fixed; top: 12px; bottom: 12px; left: 12px; width: 210px; z-index: 12; display: flex; flex-direction: column; gap: 1.5rem; padding: 1.25rem; background: var(--bg-card); border: 2px solid var(--border-card); border-radius: var(--radius-card); }
+.side nav { display: flex; flex-direction: column; gap: 0.25rem; flex: 1; }
+.side nav a, .side-logout { display: flex; gap: 0.5rem; padding: 0.65rem 0.8rem; border-radius: var(--radius-sm); border: 0; background: none; color: var(--text-primary); font-weight: 600; text-decoration: none; cursor: pointer; }
+.side nav a.active { background: var(--accent-dark); color: #fff; }
+.side-content { margin-left: 234px; }
+.side-top { display: flex; justify-content: flex-end; align-items: center; gap: 0.75rem; padding: 1rem 1.5rem 0; }
+.side-burger { display: none; margin-right: auto; background: none; border: 0; cursor: pointer; }
+.bell { position: relative; }
+.bell > button { background: none; border: 0; cursor: pointer; }
+.bell b { position: absolute; top: -6px; right: -4px; padding: 0 5px; border-radius: 9px; font-size: 0.7rem; background: var(--badge-red-text); color: #fff; }
+.bell-list { position: absolute; right: 0; top: 130%; width: min(300px, 85vw); max-height: 60vh; overflow-y: auto; z-index: 15; background: var(--bg-card); border: 2px solid var(--border-card); border-radius: var(--radius-sm); }
+.bell-list a, .bell-list p { display: block; padding: 0.75rem; color: inherit; text-decoration: none; font-size: 0.88rem; border-bottom: 1px solid var(--border-subtle); }
+.bell-list a.new { font-weight: 700; }
+.stack { display: grid; gap: 1rem; }
+.stack textarea { display: block; width: 100%; margin: 0.5rem 0; padding: 0.75rem; border: 2px solid var(--border-card); border-radius: var(--radius-sm); }
+.reply { margin-top: 0.5rem; padding: 0.75rem; background: var(--bg-page); border-radius: var(--radius-sm); }
+@media (max-width: 760px) {
+  .side { transform: translateX(-120%); transition: transform 0.2s; visibility: hidden; }
+  .side.open { transform: none; visibility: visible; }
+  .side-shade { position: fixed; inset: 0; z-index: 11; background: rgba(34,37,42,0.4); }
+  .side-content { margin-left: 0; }
+  .side-burger { display: block; }
+}
