@@ -10,8 +10,9 @@ import ManageRooms from './pages/owner/ManageRooms';
 import ManageBills from './pages/owner/ManageBills';
 import ManageComplaints from './pages/owner/ManageComplaints';
 import ProtectedRoute from './components/common/ProtectedRoute';
+import RouteErrorPage from './components/common/RouteErrorPage';
 import Button from './components/common/Button';
-import { logout } from './services/authService';
+import { getSession, homePathFor, logout } from './services/authService';
 
 function TenantPlaceholder() {
   return (
@@ -28,6 +29,19 @@ function TenantPlaceholder() {
         Keluar
       </Button>
     </div>
+  );
+}
+
+function NotFoundPage() {
+  const session = getSession();
+
+  return (
+    <RouteErrorPage
+      statusCode="404"
+      title="Halaman Tidak Ditemukan"
+      description="Halaman yang kamu cari tidak tersedia atau alamatnya salah."
+      to={session ? homePathFor(session.role) : '/login'}
+    />
   );
 }
 
@@ -56,6 +70,8 @@ function App() {
             <Route path="tagihan" element={<ManageBills />} />
           </Route>
         </Route>
+
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
   );
