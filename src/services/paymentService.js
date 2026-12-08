@@ -1,4 +1,7 @@
+import { emitDataChange } from './dataChangeService.js';
+
 const BILLS_KEY = 'kostku_bills';
+const TENANTS_KEY = 'kostku_tenants';
 
 export const BILL_STATUS = {
   UNPAID: 'belum_bayar',
@@ -9,78 +12,218 @@ export const BILL_STATUS = {
 
 export const PAYMENT_METHODS = ['qris', 'transfer', 'cash', 'ewallet'];
 
-const SEED_BILLS = [
-  {
-    id: 'bill-2026-12-tenant-1',
-    tenantId: 'tenant-1',
-    room: 'A',
-    month: 'Desember',
-    year: 2026,
-    amount: 850000,
-    dueDate: '2026-12-05',
-    status: BILL_STATUS.UNPAID,
-    method: null,
-    proofs: [], 
-    paidAt: null,
-    note: '', 
-  },
+const MONTH_NAMES = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
 ];
+
+function createSeedBills() {
+  const today = new Date();
+  const year = today.getFullYear();
+  const monthIndex = today.getMonth();
+  const month = String(monthIndex + 1).padStart(2, '0');
+  const submittedAt = new Date(year, monthIndex, 1, 9, 0).toISOString();
+  const demoTenants = [
+    { tenantId: 'tenant-1', room: 'A', name: 'Einstein', method: 'transfer' },
+    { tenantId: 'tenant-2', room: 'B', name: 'Steven', method: 'transfer' },
+    { tenantId: 'tenant-3', room: 'E', name: 'Nikola', method: 'qris' },
+  ];
+
+  let liveTenantIds = new Set(demoTenants.map((tenant) => tenant.tenantId));
+  const savedTenants = localStorage.getItem(TENANTS_KEY);
+  if (savedTenants !== null) {
+    try {
+      const tenants = JSON.parse(savedTenants);
+      if (Array.isArray(tenants)) {
+        liveTenantIds = new Set(tenants.map((tenant) => tenant.id));
+      }
+    } catch {
+      liveTenantIds = new Set();
+    }
+  }
+
+  return demoTenants.filter((tenant) => liveTenantIds.has(tenant.tenantId)).map((tenant, index) => ({
+    id: `bill-${year}-${month}-${tenant.tenantId}`,
+    tenantId: tenant.tenantId,
+    room: tenant.room,
+    month: MONTH_NAMES[monthIndex],
+    year,
+    amount: 1500000,
+    dueDate: `${year}-${month}-01`,
+    status: BILL_STATUS.PENDING,
+    method: tenant.method,
+    proofs: [],
+    paidAt: submittedAt,
+    verifiedAt: null,
+    note: '',
+    receipt: {
+      date: `${String(index + 1).padStart(2, '0')} ${MONTH_NAMES[monthIndex]} ${year} | 09:00 WIB`,
+      reference: `DEMO-${year}${month}-${String(index + 1).padStart(4, '0')}`,
+      source: `${tenant.name.toUpperCase()} (DEMO)`,
+      txType: 'Pembayaran sewa',
+      targetBank: 'KostKu',
+    },
+  }));
+}
 
 function read() {
   try {
     const data = JSON.parse(localStorage.getItem(BILLS_KEY));
     if (Array.isArray(data)) return data;
   } catch {
-    /* data rusak: pakai seed */
+    // Invalid saved data is replaced with demo bills.
   }
-  localStorage.setItem(BILLS_KEY, JSON.stringify(SEED_BILLS));
-  return SEED_BILLS;
+  const seed = createSeedBills();
+  localStorage.setItem(BILLS_KEY, JSON.stringify(seed));
+  return seed;
 }
 
 function write(bills) {
   localStorage.setItem(BILLS_KEY, JSON.stringify(bills));
 }
 
+function getLiveTenantIds() {
+  const raw = localStorage.getItem(TENANTS_KEY);
+  if (raw === null) return null;
+  try {
+    const tenants = JSON.parse(raw);
+    return Array.isArray(tenants)
+      ? new Set(tenants.map((tenant) => tenant.id))
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function updateTenantPaymentStatus(tenantId, status) {
+  let tenants;
+  try {
+    tenants = JSON.parse(localStorage.getItem(TENANTS_KEY));
+  } catch {
+    return;
+  }
+  if (!Array.isArray(tenants)) return;
+
+  const tenantStatus =
+    status === BILL_STATUS.PAID
+      ? 'Lunas'
+      : status === BILL_STATUS.PENDING
+        ? 'Menunggu Verifikasi'
+        : 'Belum Lunas';
+  localStorage.setItem(
+    TENANTS_KEY,
+    JSON.stringify(
+      tenants.map((tenant) =>
+        tenant.id === tenantId ? { ...tenant, status: tenantStatus } : tenant
+      )
+    )
+  );
+}
+
 function update(billId, changes) {
-  const bills = read().map((b) => (b.id === billId ? { ...b, ...changes } : b));
-  write(bills);
-  return bills.find((b) => b.id === billId) ?? null;
+  const bills = read();
+  const existing = bills.find((bill) => bill.id === billId);
+  if (!existing) throw new Error('Tagihan tidak ditemukan.');
+  const updated = { ...existing, ...changes };
+  write(bills.map((bill) => (bill.id === billId ? updated : bill)));
+  updateTenantPaymentStatus(updated.tenantId, updated.status);
+  emitDataChange();
+  return updated;
 }
 
 export function getBills() {
-  return read();
+  const liveTenantIds = getLiveTenantIds();
+  const bills = read();
+  return liveTenantIds
+    ? bills.filter((bill) => liveTenantIds.has(bill.tenantId))
+    : bills;
 }
 
 export function getBillById(billId) {
-  return read().find((b) => b.id === billId) ?? null;
+  return getBills().find((bill) => bill.id === billId) ?? null;
 }
 
 export function getBillForTenant(tenantId) {
-  const mine = read().filter((b) => b.tenantId === tenantId);
-  return mine[mine.length - 1] ?? null;
+  return (
+    getBills()
+      .filter((bill) => bill.tenantId === tenantId)
+      .sort((a, b) => b.dueDate.localeCompare(a.dueDate))[0] ?? null
+  );
+}
+
+export function createBillForTenant({ tenantId, room, amount, date = new Date() }) {
+  const year = date.getFullYear();
+  const monthIndex = date.getMonth();
+  const month = String(monthIndex + 1).padStart(2, '0');
+  const id = `bill-${year}-${month}-${tenantId}`;
+  const bills = read();
+  const existing = bills.find((bill) => bill.id === id);
+  if (existing) return existing;
+
+  const bill = {
+    id,
+    tenantId,
+    room,
+    month: MONTH_NAMES[monthIndex],
+    year,
+    amount: Number(amount),
+    dueDate: `${year}-${month}-01`,
+    status: BILL_STATUS.UNPAID,
+    method: null,
+    proofs: [],
+    paidAt: null,
+    verifiedAt: null,
+    note: '',
+    receipt: null,
+  };
+  write([...bills, bill]);
+  emitDataChange();
+  return bill;
+}
+
+export function deleteBillsForTenant(tenantId) {
+  write(read().filter((bill) => bill.tenantId !== tenantId));
+  emitDataChange();
 }
 
 export function submitPayment(billId, { method, proofs = [] }) {
+  if (!PAYMENT_METHODS.includes(method)) {
+    throw new Error('Metode pembayaran tidak valid.');
+  }
   return update(billId, {
     method,
     proofs,
     status: BILL_STATUS.PENDING,
     paidAt: new Date().toISOString(),
+    verifiedAt: null,
     note: '',
   });
 }
 
 export function verifyPayment(billId, { approved, note = '' }) {
+  const status = approved ? BILL_STATUS.PAID : BILL_STATUS.REJECTED;
   return update(billId, {
-    status: approved ? BILL_STATUS.PAID : BILL_STATUS.REJECTED,
+    status,
+    verifiedAt: approved ? new Date().toISOString() : null,
     note: approved ? '' : note,
   });
 }
 
 export function getPendingVerifications() {
-  return read().filter((b) => b.status === BILL_STATUS.PENDING);
+  return getBills().filter((bill) => bill.status === BILL_STATUS.PENDING);
 }
 
 export function resetDemoData() {
-  write(SEED_BILLS);
+  write(createSeedBills());
+  emitDataChange();
 }
