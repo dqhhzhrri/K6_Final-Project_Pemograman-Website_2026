@@ -13,12 +13,20 @@ const ROOMS_KEY = 'kostku_rooms';
 const DEFAULT_AVATAR =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%23EAECEF'/%3E%3Ccircle cx='40' cy='31' r='14' fill='%239CA3AF'/%3E%3Cpath d='M16 70c2-14 12-22 24-22s22 8 24 22' fill='%239CA3AF'/%3E%3C/svg%3E";
 
+const MARIE_AVATAR =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%23E6F0EA'/%3E%3Ccircle cx='40' cy='31' r='14' fill='%231E4620' opacity='0.75'/%3E%3Cpath d='M16 70c2-14 12-22 24-22s22 8 24 22' fill='%231E4620' opacity='0.75'/%3E%3C/svg%3E";
+
+const GALILEO_AVATAR =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%23EBF1F6'/%3E%3Ccircle cx='40' cy='31' r='14' fill='%23162B4D' opacity='0.75'/%3E%3Cpath d='M16 70c2-14 12-22 24-22s22 8 24 22' fill='%23162B4D' opacity='0.75'/%3E%3C/svg%3E";
+
 export const SEED_ROOMS = [
-  { id: 'A', price: 1500000, facilities: 'AC, Kasur, Lemari, WiFi' },
-  { id: 'B', price: 1500000, facilities: 'AC, Kasur, Lemari, WiFi' },
-  { id: 'C', price: 1200000, facilities: 'Kipas Angin, Kasur, Lemari, WiFi' },
-  { id: 'D', price: 1200000, facilities: 'Kipas Angin, Kasur, Lemari, WiFi' },
-  { id: 'E', price: 1500000, facilities: 'AC, Kasur, Lemari, WiFi' },
+  { id: 'A', price: 1500000, facilities: 'AC, Kasur, Lemari, WiFi', note: 'Lantai 1 dekat teras' },
+  { id: 'B', price: 1500000, facilities: 'AC, Kasur, Lemari, WiFi', note: 'Lantai 1 jendela taman' },
+  { id: 'C', price: 1200000, facilities: 'Kipas Angin, Kasur, Lemari, WiFi', note: 'Lantai 1 dekat dapur' },
+  { id: 'D', price: 1200000, facilities: 'Kipas Angin, Kasur, Lemari, WiFi', note: 'Lantai 2 dekat tangga' },
+  { id: 'E', price: 1500000, facilities: 'AC, Kasur, Lemari, WiFi', note: 'Lantai 2 kamar sudut' },
+  { id: 'F', price: 1500000, facilities: 'AC, Kamar Mandi Dalam, WiFi', note: 'Lantai 2 menghadap jalan' },
+  { id: 'G', price: 1200000, facilities: 'Kipas Angin, Kasur, Lemari, WiFi', note: 'Lantai 2 dekat jemuran' },
 ];
 
 export const SEED_TENANTS = [
@@ -51,9 +59,29 @@ export const SEED_TENANTS = [
     roomCode: 'E',
     phone: '0832421432',
     ktp: '3171050505920003',
-    status: 'Menunggu Verifikasi',
+    status: 'Lunas',
     avatar:
       'https://upload.wikimedia.org/wikipedia/commons/thumb/7/79/Tesla_circa_1890.jpeg/220px-Tesla_circa_1890.jpeg',
+  },
+  {
+    id: 'tenant-4',
+    name: 'Marie',
+    room: 'Kamar C',
+    roomCode: 'C',
+    phone: '081298765432',
+    ktp: '3171030303930004',
+    status: 'Belum Lunas',
+    avatar: MARIE_AVATAR,
+  },
+  {
+    id: 'tenant-5',
+    name: 'Galileo',
+    room: 'Kamar D',
+    roomCode: 'D',
+    phone: '085612349876',
+    ktp: '3171040404940005',
+    status: 'Belum Lunas',
+    avatar: GALILEO_AVATAR,
   },
 ];
 
@@ -288,6 +316,12 @@ export function readAvatarFile(file) {
     };
     reader.readAsDataURL(file);
   });
+}
+
+export function resetTenantDemoData() {
+  writeStoredRooms(SEED_ROOMS);
+  writeTenants(SEED_TENANTS);
+  emitDataChange();
 }
 
 export { DEFAULT_AVATAR };
