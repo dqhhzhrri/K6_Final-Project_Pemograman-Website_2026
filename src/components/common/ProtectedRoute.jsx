@@ -1,4 +1,5 @@
-import { Link, Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet } from 'react-router-dom';
+import RouteErrorPage from './RouteErrorPage';
 import { getSession, homePathFor, ROLES } from '../../services/authService';
 
 export default function ProtectedRoute({ role }) {
@@ -11,26 +12,12 @@ export default function ProtectedRoute({ role }) {
     }
 
     return (
-      <main className="owner-container">
-        <section
-          className="kost-card"
-          style={{
-            maxWidth: '32rem',
-            margin: '4rem auto',
-            padding: '2rem',
-            textAlign: 'center',
-          }}
-        >
-          <h1 className="page-title">403 - Akses Ditolak</h1>
-          <p>Akun kamu tidak memiliki izin untuk mengakses halaman ini.</p>
-          <Link
-            to={homePathFor(session.role)}
-            className="k-btn k-btn--primary"
-          >
-            Kembali ke Halaman Utama
-          </Link>
-        </section>
-      </main>
+      <RouteErrorPage
+        statusCode="403"
+        title="Akses Ditolak"
+        description="Akun kamu tidak memiliki izin untuk mengakses halaman ini."
+        to={homePathFor(session.role)}
+      />
     );
   }
   return <Outlet />;
