@@ -11,6 +11,7 @@ import ManageBills from './pages/owner/ManageBills';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import Button from './components/common/Button';
 import { logout } from './services/authService';
+import Landing from './pages/Landing';
 
 function TenantPlaceholder() {
   return (
@@ -34,7 +35,7 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Navigate to="/login" replace />} />
+        <Route path="/" element={<Landing />} />
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<Login />} />
         </Route>
