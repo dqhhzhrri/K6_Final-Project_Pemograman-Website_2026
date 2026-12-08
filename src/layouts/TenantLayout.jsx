@@ -1,15 +1,24 @@
 import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { RiLogoutBoxRLine, RiMenuLine } from '@remixicon/react';
+import Avatar from '../components/common/Avatar';
 import TenantNotification from '../components/tenant/TenantNotification';
+import useProfilePhoto from '../hooks/useProfilePhoto';
 import { getSession, logout } from '../services/authService';
 import '../styles/tenant.css';
 
-const MENU = [['dashboard', 'Beranda'], ['tagihan', 'Tagihan'], ['riwayat', 'Riwayat'], ['komplain', 'Komplain']];
+const MENU = [
+  ['dashboard', 'Beranda'],
+  ['tagihan', 'Tagihan'],
+  ['riwayat', 'Riwayat'],
+  ['komplain', 'Komplain'],
+  ['profil', 'Profil'],
+];
 
 export default function TenantLayout() {
   const navigate = useNavigate();
   const user = getSession();
+  const photo = useProfilePhoto(user?.id);
   const [open, setOpen] = useState(false);
 
   return (
@@ -29,7 +38,12 @@ export default function TenantLayout() {
       <div className="side-content">
         <header className="side-top">
           <button type="button" className="side-burger" aria-label="Buka menu" onClick={() => setOpen(true)}><RiMenuLine /></button>
-          <span>{user.name}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+            <Link to="/tenant/profil" className="tenant-avatar-link" aria-label="Profil saya">
+              <Avatar name={user?.name} photo={photo} size={36} />
+            </Link>
+            <span>{user?.name}</span>
+          </div>
           <TenantNotification />
         </header>
         <main className="tenant-main"><Outlet /></main>
