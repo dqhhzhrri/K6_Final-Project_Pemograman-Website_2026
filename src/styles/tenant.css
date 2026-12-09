@@ -369,3 +369,17 @@
 }
 .tenant-avatar-link { display: flex; border-radius: 50%; }
 .tenant-avatar-link:focus-visible { outline: 3px solid var(--accent-dark); outline-offset: 2px; }
+
+.qr-box .qr-img { display: block; width: 200px; height: 200px; object-fit: contain; }
+.qr-timer { font-size: 0.9rem; color: var(--text-secondary); margin-top: 0.6rem; }
+.qr-timer--urgent { color: var(--badge-red-text); }
+.qr-dev-btn {
+  margin-top: 0.75rem;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.78rem;
+  border: 1px dashed var(--border-navbar);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}

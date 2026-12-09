@@ -4,9 +4,9 @@ import { RiCloseLine, RiImageAddLine } from '@remixicon/react';
 import Button from '../../components/common/Button';
 import { getSession } from '../../services/authService';
 import {
-  BILL_STATUS,
   METHOD_LABELS,
-  PAYMENT_METHODS,
+  MANUAL_PAYMENT_METHODS,
+  canStartPayment,
   getBillForTenant,
   submitPayment,
 } from '../../services/paymentService';
@@ -31,9 +31,8 @@ export default function UploadProof() {
 
   useEffect(() => () => filesRef.current.forEach((f) => URL.revokeObjectURL(f.url)), []);
 
-  const payable =
-    bill && (bill.status === BILL_STATUS.UNPAID || bill.status === BILL_STATUS.REJECTED);
-  if (!payable || !PAYMENT_METHODS.includes(method)) {
+  if (method === 'qris') return <Navigate to="/tenant/pembayaran" replace />;
+  if (!canStartPayment(bill) || !MANUAL_PAYMENT_METHODS.includes(method)) {
     return <Navigate to="/tenant/dashboard" replace />;
   }
 

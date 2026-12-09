@@ -7,25 +7,25 @@ import PaymentQRIS from './PaymentQRIS';
 import PaymentTransfer from './PaymentTransfer';
 import PaymentEWallet from './PaymentEWallet';
 import { getSession } from '../../services/authService';
-import { BILL_STATUS, getBillForTenant } from '../../services/paymentService';
+import useKostkuData from '../../hooks/useKostkuData';
+import { canStartPayment, getBillForTenant } from '../../services/paymentService';
 import { formatRupiah } from '../../utils/format';
 
 const METHODS = [
-  { id: 'qris', label: 'QRIS', desc: 'Scan QR lewat e-wallet atau m-banking.', Icon: RiQrCodeLine },
+  { id: 'qris', label: 'QRIS', desc: 'Scan QR lewat e-wallet atau m-banking. Terverifikasi otomatis.', Icon: RiQrCodeLine },
   { id: 'transfer', label: 'Transfer Bank', desc: 'Transfer ke rekening pemilik kos.', Icon: RiBankLine },
   { id: 'ewallet', label: 'E-Wallet', desc: 'Bayar via DANA, OVO, atau GoPay.', Icon: RiWalletLine },
   { id: 'cash', label: 'Cash', desc: 'Bayar tunai langsung ke pemilik kos.', Icon: RiCashLine },
 ];
 
 export default function PaymentMethod() {
+  useKostkuData();
   const navigate = useNavigate();
   const user = getSession();
   const bill = getBillForTenant(user.id);
   const [method, setMethod] = useState(null);
 
-  const payable =
-    bill && (bill.status === BILL_STATUS.UNPAID || bill.status === BILL_STATUS.REJECTED);
-  if (!payable) return <Navigate to="/tenant/dashboard" replace />;
+  if (!canStartPayment(bill)) return <Navigate to="/tenant/dashboard" replace />;
 
   return (
     <>
@@ -62,7 +62,12 @@ export default function PaymentMethod() {
             ))}
           </div>
 
-          {method === 'qris' && <PaymentQRIS amount={bill.amount} />}
++          {method === 'qris' && (
+            <PaymentQRIS
+              bill={bill}
+              onPaid={() => navigate('/tenant/dashboard', { replace: true })}
+            />
+          )}
           {method === 'transfer' && <PaymentTransfer amount={bill.amount} />}
           {method === 'ewallet' && <PaymentEWallet amount={bill.amount} />}
           {method === 'cash' && (
@@ -77,7 +82,7 @@ export default function PaymentMethod() {
           )}
 
           <div className="pay-footer">
-            {method && (
+            {method && method !== 'qris' && (
               <Button block onClick={() => navigate(`/tenant/pembayaran/bukti?metode=${method}`)}>
                 Saya Sudah Bayar
               </Button>

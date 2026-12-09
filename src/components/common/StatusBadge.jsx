@@ -3,6 +3,8 @@ const STATUS_MAP = {
   menunggu: { label: 'Menunggu Verifikasi', tone: 'warning' },
   lunas: { label: 'Lunas', tone: 'success' },
   ditolak: { label: 'Ditolak', tone: 'danger' },
+  menunggu_pembayaran: { label: 'Menunggu Pembayaran', tone: 'warning' },
+  kadaluarsa: { label: 'Kadaluarsa', tone: 'danger' },
 };
 
 export default function StatusBadge({ status }) {
