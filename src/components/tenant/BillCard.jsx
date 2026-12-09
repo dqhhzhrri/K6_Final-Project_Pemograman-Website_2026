@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { RiMore2Fill } from '@remixicon/react';
 import Button from '../common/Button';
 import StatusBadge from '../common/StatusBadge';
-import { BILL_STATUS } from '../../services/paymentService';
+import { BILL_STATUS, canStartPayment } from '../../services/paymentService';
 import { formatRupiah } from '../../utils/format';
 
 function getNote(bill) {
@@ -14,6 +14,10 @@ function getNote(bill) {
       return 'Terima kasih, pembayaran sudah dikonfirmasi.';
     case BILL_STATUS.REJECTED:
       return `Pembayaran ditolak${bill.note ? `: ${bill.note}` : ''}. Silakan bayar ulang.`;
+    case BILL_STATUS.PENDING_PAYMENT:
+      return 'QRIS sudah dibuat, tapi pembayaran belum diterima. Selesaikan sebelum QR kadaluarsa.';
+    case BILL_STATUS.EXPIRED:
+      return 'QR pembayaran sudah kadaluarsa. Buat QR baru untuk membayar.';
     default:
       return 'Bayar sebelum tanggal jatuh tempo ya.';
   }
@@ -32,7 +36,8 @@ export default function BillCard({ bill }) {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const canPay = bill.status === BILL_STATUS.UNPAID || bill.status === BILL_STATUS.REJECTED;
+  const canPay = canStartPayment(bill);
+  const payLabel = bill.status === BILL_STATUS.PENDING_PAYMENT ? 'Lanjutkan Pembayaran' : 'Bayar';
 
   function goToPayment() {
     setMenuOpen(false);
@@ -64,7 +69,7 @@ export default function BillCard({ bill }) {
             <div className="menu-list" role="menu">
               {canPay && (
                 <button type="button" role="menuitem" onClick={goToPayment}>
-                  Bayar Sekarang
+                  {payLabel === 'Bayar' ? 'Bayar Sekarang' : payLabel}
                 </button>
               )}
               <button
@@ -89,7 +94,7 @@ export default function BillCard({ bill }) {
 
       {canPay && (
         <div className="bill-actions">
-          <Button onClick={goToPayment}>Bayar</Button>
+          <Button onClick={goToPayment}>{payLabel}</Button>
         </div>
       )}
     </section>

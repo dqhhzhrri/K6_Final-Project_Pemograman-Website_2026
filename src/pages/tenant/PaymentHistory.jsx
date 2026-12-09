@@ -2,7 +2,14 @@ import useKostkuData from '../../hooks/useKostkuData';
 import { getSession } from '../../services/authService';
 import { METHOD_LABELS, getBills } from '../../services/paymentService';
 
-const LABEL = { submitted: 'Dikirim, menunggu verifikasi', approved: 'Lunas', rejected: 'Ditolak' };
+const LABEL = {
+  submitted: 'Dikirim, menunggu verifikasi',
+  approved: 'Lunas',
+  rejected: 'Ditolak',
+  qris_created: 'QRIS dibuat, menunggu pembayaran',
+  paid_qris: 'Lunas (QRIS, otomatis)',
+  expired: 'QRIS kadaluarsa',
+};
 
 export default function PaymentHistory() {
   useKostkuData();

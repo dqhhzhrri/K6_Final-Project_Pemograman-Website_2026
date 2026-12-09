@@ -8,9 +8,20 @@ export const BILL_STATUS = {
   PENDING: 'menunggu',
   PAID: 'lunas',
   REJECTED: 'ditolak',
+  PENDING_PAYMENT: 'menunggu_pembayaran', 
+  EXPIRED: 'kadaluarsa',
 };
 
 export const PAYMENT_METHODS = ['qris', 'transfer', 'cash', 'ewallet'];
+
+export const MANUAL_PAYMENT_METHODS = ['transfer', 'cash', 'ewallet'];
+
+export function canStartPayment(bill) {
+  return (
+    !!bill &&
+    [BILL_STATUS.UNPAID, BILL_STATUS.REJECTED, BILL_STATUS.EXPIRED, BILL_STATUS.PENDING_PAYMENT].includes(bill.status)
+  );
+}
 
 export const METHOD_LABELS = {
   qris: 'QRIS',
@@ -74,7 +85,7 @@ function createSeedBills() {
       name: 'Steven',
       amount: 1500000,
       status: BILL_STATUS.PENDING,
-      method: 'qris',
+      method: 'ewallet',
       paidAt: submittedAt2,
       verifiedAt: null,
       note: '',
@@ -324,3 +335,5 @@ export function resetDemoData() {
   write(createSeedBills());
   emitDataChange();
 }
+
+export { update as updateBill, withHistory };
