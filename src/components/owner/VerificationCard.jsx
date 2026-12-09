@@ -169,7 +169,7 @@ export default function VerificationCard({
       ) : (
         <div className="verification-done-footer">
           <span className={`status-pill ${isApproved ? 'green' : 'red'}`}>
-            {isApproved ? 'Terverifikasi' : 'Ditolak'}
+            {isApproved ? (item.autoVerified ? 'Terverifikasi otomatis' : 'Terverifikasi') : 'Ditolak'}
           </span>
           {item.rejectReason && (
             <span className="verification-note">{item.rejectReason}</span>
