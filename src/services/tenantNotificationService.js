@@ -5,6 +5,8 @@ const BILL_TEXT = {
   [BILL_STATUS.UNPAID]: (b) => `Tagihan ${b.month} ${b.year} belum dibayar.`,
   [BILL_STATUS.PAID]: (b) => `Pembayaran ${b.month} ${b.year} sudah diterima.`,
   [BILL_STATUS.REJECTED]: (b) => `Pembayaran ditolak. ${b.note}`,
+  [BILL_STATUS.PENDING_PAYMENT]: (b) => `Pembayaran QRIS ${b.month} ${b.year} belum selesai.`,
+  [BILL_STATUS.EXPIRED]: (b) => `QRIS ${b.month} ${b.year} kadaluarsa. Buat QR baru untuk membayar.`,
 };
 
 export function getTenantNotifications(tenantId) {
