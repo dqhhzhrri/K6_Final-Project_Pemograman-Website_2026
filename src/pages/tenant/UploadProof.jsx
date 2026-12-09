@@ -6,7 +6,7 @@ import { getSession } from '../../services/authService';
 import {
   METHOD_LABELS,
   MANUAL_PAYMENT_METHODS,
-  canStartPayment
+  canStartPayment,
   getBillForTenant,
   submitPayment,
 } from '../../services/paymentService';
