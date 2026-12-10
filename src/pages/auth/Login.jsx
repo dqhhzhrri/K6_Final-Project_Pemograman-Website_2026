@@ -22,24 +22,31 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const session = getSession();
   if (session) return <Navigate to={homePathFor(session.role)} replace />;
 
   const demo = DEMO_ACCOUNTS.find((a) => a.role === role);
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     if (!email.trim() || !password) {
       setError('Isi email dan kata sandi terlebih dahulu.');
       return;
     }
-    const result = login({ email, password, role });
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    setError('');
+    setSubmitting(true);
+    try {
+      const result = await login({ email, password, role });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      navigate(homePathFor(result.user.role), { replace: true });
+    } finally {
+      setSubmitting(false);
     }
-    navigate(homePathFor(result.user.role), { replace: true });
   }
 
   function changeRole(nextRole) {
@@ -115,8 +122,10 @@ export default function Login() {
           </div>
         )}
 
-        <Button type="submit" block>
-          Masuk sebagai {role === ROLES.OWNER ? 'Pemilik' : 'Penghuni'}
+        <Button type="submit" block disabled={submitting}>
+          {submitting
+            ? 'Memverifikasi...'
+            : `Masuk sebagai ${role === ROLES.OWNER ? 'Pemilik' : 'Penghuni'}`}
         </Button>
       </form>
 
