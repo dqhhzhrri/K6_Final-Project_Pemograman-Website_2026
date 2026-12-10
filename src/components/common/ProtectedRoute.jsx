@@ -1,24 +1,104 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import RouteErrorPage from './RouteErrorPage';
-import { getSession, homePathFor, ROLES } from '../../services/authService';
+import {
+  ROLES,
+  getSession,
+  homePathFor,
+  verifyAdminSession,
+  verifyUserSession,
+} from '../../services/authService';
 
 export default function ProtectedRoute({ role }) {
-  const session = getSession();
+  const location = useLocation();
+  const [guardState, setGuardState] = useState({ status: 'checking', user: null });
 
-  if (!session) return <Navigate to="/login" replace />;
-  if (role && session.role !== role) {
-    if (role !== ROLES.OWNER || session.role !== ROLES.TENANT) {
-      return <Navigate to={homePathFor(session.role)} replace />;
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    async function verifyAccess() {
+      setGuardState({ status: 'checking', user: null });
+
+      // Khusus rute /owner/*: WAJIB verifikasi asinkron ke GET /api/auth/verify-admin (JWT + Admin Approval Key)
+      if (role === ROLES.OWNER) {
+        const result = await verifyAdminSession(controller.signal);
+        if (!active || result.aborted) return;
+
+        if (result.ok) {
+          setGuardState({ status: 'authorized', user: getSession() });
+        } else {
+          // Stealth 404: anonim atau penghuni yang mengganti URL ke /owner/* tidak diberi tahu halaman admin ada
+          setGuardState({ status: 'not_found', user: getSession() });
+        }
+        return;
+      }
+
+      // Rute /tenant/* (atau rute terproteksi lainnya): verifikasi asinkron ke GET /api/auth/me
+      const result = await verifyUserSession(controller.signal);
+      if (!active || result.aborted) return;
+
+      if (!result.ok || !result.user) {
+        setGuardState({ status: 'unauthenticated', user: null });
+        return;
+      }
+
+      if (role && result.user.role !== role) {
+        setGuardState({ status: 'wrong_role', user: result.user });
+        return;
+      }
+
+      setGuardState({ status: 'authorized', user: result.user });
     }
+
+    verifyAccess();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [role, location.pathname]);
+
+  if (guardState.status === 'checking') {
+    return (
+      <main className="owner-container">
+        <section
+          className="kost-card"
+          style={{
+            maxWidth: '28rem',
+            margin: '4rem auto',
+            padding: '2.5rem',
+            textAlign: 'center',
+          }}
+        >
+          <p style={{ margin: 0 }}>Memverifikasi sesi akses...</p>
+        </section>
+      </main>
+    );
+  }
+
+  if (guardState.status === 'not_found') {
+    const fallbackPath =
+      guardState.user && guardState.user.role === ROLES.TENANT
+        ? homePathFor(ROLES.TENANT)
+        : '/login';
 
     return (
       <RouteErrorPage
-        statusCode="403"
-        title="Akses Ditolak"
-        description="Akun kamu tidak memiliki izin untuk mengakses halaman ini."
-        to={homePathFor(session.role)}
+        statusCode="404"
+        title="Halaman Tidak Ditemukan"
+        description="Halaman yang kamu cari tidak tersedia atau alamatnya salah."
+        to={fallbackPath}
       />
     );
   }
+
+  if (guardState.status === 'unauthenticated') {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (guardState.status === 'wrong_role' && guardState.user) {
+    return <Navigate to={homePathFor(guardState.user.role)} replace />;
+  }
+
   return <Outlet />;
 }
