@@ -1,0 +1,200 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+enum Role {
+  ADMIN
+  PENGHUNI
+}
+
+enum StatusTagihan {
+  BELUM_BAYAR
+  MENUNGGU_VERIFIKASI
+  DITOLAK
+  LUNAS
+}
+
+enum MetodeBayar {
+  QRIS
+  TRANSFER
+  EWALLET
+  CASH
+}
+
+enum StatusKomplain {
+  MENUNGGU
+  DIPROSES
+  SELESAI
+}
+
+enum JenisTransaksi {
+  PEMASUKAN
+  PENGELUARAN
+}
+
+model User {
+  id                  Int        @id @default(autoincrement())
+  nama                String
+  email               String     @unique
+  password            String
+  noHp                String     @default("")
+  noKtp               String?
+  role                Role       @default(PENGHUNI)
+  avatarUrl           String?
+  tanggalMasuk        DateTime?
+  durasiSewa          Int        @default(1) // dalam bulan
+  tanggalJatuhTempo   Int        @default(5) // tanggal jatuh tempo tiap bulan (mis. tgl 5)
+
+  // Keamanan login (lockout brute-force & idle session timeout sesuai flowchart)
+  failedLoginAttempts Int        @default(0)
+  lockoutCount        Int        @default(0)
+  lockedUntil         DateTime?
+  isBlocked           Boolean    @default(false)
+  lastActivityAt      DateTime?
+  otpCode             String?
+  otpExpiresAt        DateTime?
+
+  kamar               Kamar?
+  tagihan             Tagihan[]
+  komplain            Komplain[]
+  logAksi             LogTagihan[]
+
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  @@index([role])
+}
+
+model Kamar {
+  id         Int              @id @default(autoincrement())
+  nomorKamar String           @unique // Contoh: "A", "B", "A1"
+  hargaDasar Int
+  kapasitas  Int              @default(1)
+  terisi     Int              @default(0)
+  catatan    String?
+  penghuniId Int?             @unique
+  penghuni   User?            @relation(fields: [penghuniId], references: [id], onDelete: SetNull)
+  tagihan    Tagihan[]
+  fasilitas  KamarFasilitas[]
+
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+}
+
+// MASTER FASILITAS (untuk dropdown & relasi Many-to-Many)
+model Fasilitas {
+  id            Int              @id @default(autoincrement())
+  namaFasilitas String           @unique // Contoh: "AC", "WiFi", "Kamar Mandi Dalam"
+  biayaTambahan Int              @default(0)
+  kamar         KamarFasilitas[]
+}
+
+// TABEL PENGHUBUNG MANY-TO-MANY
+model KamarFasilitas {
+  kamarId     Int
+  fasilitasId Int
+  kamar       Kamar     @relation(fields: [kamarId], references: [id], onDelete: Cascade)
+  fasilitas   Fasilitas @relation(fields: [fasilitasId], references: [id], onDelete: Cascade)
+
+  @@id([kamarId, fasilitasId])
+}
+
+// TABEL INDUK TAGIHAN
+model Tagihan {
+  id             Int                @id @default(autoincrement())
+  kodeInvoice    String             @unique // Contoh: "INV-202612-A"
+  bulan          Int                // 1..12
+  bulanLabel     String             // Contoh: "Desember 2026"
+  tahun          Int                // Contoh: 2026
+  jatuhTempo     DateTime
+  totalNominal   Int                // Total kalkulasi otomatis dari DetailTagihan
+  status         StatusTagihan      @default(BELUM_BAYAR)
+  metodeBayar    MetodeBayar?
+  buktiBayarUrls String[]           @default([]) // Maksimal 5 URL dari Supabase Storage
+  catatanAdmin   String?            // Alasan penolakan jika DITOLAK
+  isAktivasiSewa Boolean            @default(false) // true jika tagihan sewa kamar baru (cek kapasitas)
+  paidAt         DateTime?
+  verifiedAt     DateTime?
+
+  kamarId        Int
+  kamar          Kamar              @relation(fields: [kamarId], references: [id], onDelete: Cascade)
+  penghuniId     Int?
+  penghuni       User?              @relation(fields: [penghuniId], references: [id], onDelete: SetNull)
+
+  detailItem     DetailTagihan[]
+  log            LogTagihan[]
+  transaksi      TransaksiKeuangan?
+
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@index([status])
+  @@index([tahun, bulan])
+  @@index([kamarId])
+  @@index([penghuniId])
+}
+
+// TABEL DETAIL TAGIHAN (Relasi Induk-Detail)
+model DetailTagihan {
+  id         Int     @id @default(autoincrement())
+  keterangan String  // Contoh: "Sewa Kamar A", "Token Listrik", "Laundry"
+  jumlah     Int
+  tagihanId  Int
+  tagihan    Tagihan @relation(fields: [tagihanId], references: [id], onDelete: Cascade)
+
+  @@index([tagihanId])
+}
+
+// TABEL LOG TRANSAKSI TAGIHAN (Audit Trail + dipakai dalam prisma.$transaction)
+model LogTagihan {
+  id         Int      @id @default(autoincrement())
+  aksi       String   // Contoh: "BUAT_TAGIHAN", "UPLOAD_BUKTI", "SETUJUI_LUNAS", "TOLAK_BUKTI"
+  statusLama String
+  statusBaru String
+  keterangan String
+  tagihanId  Int
+  tagihan    Tagihan  @relation(fields: [tagihanId], references: [id], onDelete: Cascade)
+  actorId    Int?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+
+  @@index([tagihanId])
+}
+
+// TABEL KOMPLAIN PENGHUNI (Sinkron dengan complaintService.js FE)
+model Komplain {
+  id          Int            @id @default(autoincrement())
+  penghuniId  Int
+  penghuni    User           @relation(fields: [penghuniId], references: [id], onDelete: Cascade)
+  deskripsi   String
+  status      StatusKomplain @default(MENUNGGU)
+  tanggapan   String?
+  respondedAt DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([status])
+  @@index([penghuniId])
+}
+
+// TABEL TRANSAKSI KEUANGAN (Sinkron dengan financeService.js & Laporan Bulanan/Tahunan)
+model TransaksiKeuangan {
+  id        Int            @id @default(autoincrement())
+  deskripsi String
+  kategori  String
+  nominal   Int
+  jenis     JenisTransaksi
+  tanggal   DateTime
+  tagihanId Int?           @unique
+  tagihan   Tagihan?       @relation(fields: [tagihanId], references: [id], onDelete: SetNull)
+  createdAt DateTime       @default(now())
+
+  @@index([tanggal])
+  @@index([jenis])
+}
