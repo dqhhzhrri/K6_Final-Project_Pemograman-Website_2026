@@ -7,6 +7,9 @@ import roomRoutes from './presentation/routes/roomRoutes.js';
 import facilityRoutes from './presentation/routes/facilityRoutes.js';
 import tenantRoutes from './presentation/routes/tenantRoutes.js';
 import complaintRoutes from './presentation/routes/complaintRoutes.js';
+import billRoutes from './presentation/routes/billRoutes.js';
+import transferRoutes from './presentation/routes/transferRoutes.js';
+import notificationRoutes from './presentation/routes/notificationRoutes.js';
 import {
   dashboardRouter,
   reportRouter,
@@ -48,9 +51,9 @@ app.use('/api/laporan', reportRouter);
 app.use('/api/transaksi', transactionRouter);
 
 // === Slot Routes Backend Dev 2 (akan dipasang saat merge branch be/payment-transfer-notif) ===
-// app.use('/api/tagihan', billRoutes);
-// app.use('/api/payment-methods', transferRoutes);
-// app.use('/api/notifikasi', notificationRoutes);
+ app.use('/api/tagihan', billRoutes);
+ app.use('/api/payment-methods', transferRoutes);
+ app.use('/api/notifikasi', notificationRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
