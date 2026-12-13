@@ -25,11 +25,9 @@ export const getReport = asyncHandler(async (req, res) => {
 
 export const getTransactions = asyncHandler(async (req, res) => {
   const data = await listFinancialTransactions(req.query);
-  const { data: transactions, ...meta } = data;
   return sendSuccess(res, {
     message: 'Daftar transaksi keuangan berhasil diambil.',
-    data: transactions,
-    meta,
+    data,
   });
 });
 

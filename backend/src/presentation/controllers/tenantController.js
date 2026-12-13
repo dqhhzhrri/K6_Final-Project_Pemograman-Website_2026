@@ -9,8 +9,7 @@ import { asyncHandler, sendSuccess } from '../utils/response.js';
 
 export const getTenants = asyncHandler(async (req, res) => {
   const data = await listTenants(req.query);
-  const { data: tenants, ...meta } = data;
-  return sendSuccess(res, { message: 'Daftar penghuni berhasil diambil.', data: tenants, meta });
+  return sendSuccess(res, { message: 'Daftar penghuni berhasil diambil.', data });
 });
 
 export const getTenant = asyncHandler(async (req, res) => {

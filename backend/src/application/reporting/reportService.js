@@ -281,13 +281,7 @@ export async function getMonthlyReport(user, { bulan, tahun, search = '' } = {})
   };
 }
 
-export async function listFinancialTransactions({
-  bulan,
-  tahun,
-  jenis,
-  page: rawPage = 1,
-  limit: rawLimit = 50,
-} = {}) {
+export async function listFinancialTransactions({ bulan, tahun, jenis } = {}) {
   const where = {};
   if (tahun) {
     const y = Number(tahun);
@@ -305,40 +299,10 @@ export async function listFinancialTransactions({
     }
   }
 
-  const page = Math.max(1, Number(rawPage) || 1);
-  const limit = Math.min(100, Math.max(1, Number(rawLimit) || 50));
-
-  const [records, total] = await Promise.all([
-    prisma.transaksiKeuangan.findMany({
-      where,
-      orderBy: { tanggal: 'desc' },
-      skip: (page - 1) * limit,
-      take: limit,
-    }),
-    prisma.transaksiKeuangan.count({ where }),
-  ]);
-
-  return {
-    data: records.map((transaction) => ({
-      id: String(transaction.id),
-      date: transaction.tanggal.toISOString().slice(0, 10),
-      dateLabel: new Intl.DateTimeFormat('id-ID', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      }).format(transaction.tanggal),
-      month: String(transaction.tanggal.getMonth() + 1).padStart(2, '0'),
-      year: String(transaction.tanggal.getFullYear()),
-      description: transaction.deskripsi,
-      category: transaction.kategori,
-      amount: transaction.nominal,
-      status: transaction.jenis === 'PEMASUKAN' ? 'Pemasukan' : 'Pengeluaran',
-    })),
-    total,
-    page,
-    limit,
-    totalPages: Math.ceil(total / limit),
-  };
+  return prisma.transaksiKeuangan.findMany({
+    where,
+    orderBy: { tanggal: 'desc' },
+  });
 }
 
 export async function createFinancialTransaction({ deskripsi, kategori, nominal, jenis, tanggal }) {

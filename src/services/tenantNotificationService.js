@@ -1,9 +1,18 @@
-import { apiGet, apiPost } from './apiClient';
+let tenantNotificationsCache = [];
 
-export async function getTenantNotifications() {
-  return (await apiGet('/api/notifikasi/penghuni')) || [];
+export function setTenantNotificationsCache(apiPayload) {
+  const rawItems = Array.isArray(apiPayload)
+    ? apiPayload
+    : Array.isArray(apiPayload?.items)
+      ? apiPayload.items
+      : [];
+  tenantNotificationsCache = rawItems;
 }
 
-export async function markTenantNotificationRead(notificationId) {
-  return apiPost('/api/notifikasi/penghuni/read', { notificationId });
+export function clearTenantNotificationsCache() {
+  tenantNotificationsCache = [];
+}
+
+export function getTenantNotifications() {
+  return tenantNotificationsCache;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RiArrowLeftLine, RiUpload2Line } from '@remixicon/react';
 import Button from '../../components/common/Button';
@@ -9,12 +9,13 @@ import {
   normalizeRoomCode,
   readAvatarFile,
 } from '../../services/tenantService';
+import { syncDataForRole } from '../../services/syncService';
 import useKostkuData from '../../hooks/useKostkuData';
 
 export default function ManageTenants() {
   useKostkuData();
   const navigate = useNavigate();
-  const [rooms, setRooms] = useState([]);
+  const rooms = getRooms();
   const emptyRooms = rooms.filter((r) => r.status === 'Kosong');
 
   const [name, setName] = useState('');
@@ -24,10 +25,6 @@ export default function ManageTenants() {
   const [avatar, setAvatar] = useState('');
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    getRooms().then(setRooms).catch(() => setRooms([]));
-  }, []);
 
   const previewRoomCode = normalizeRoomCode(roomNumber);
 
@@ -79,11 +76,6 @@ export default function ManageTenants() {
       return;
     }
 
-    if (!avatar) {
-      setError('Silakan unggah foto wajah penghuni terlebih dahulu.');
-      return;
-    }
-
     let created;
     try {
       created = await addTenant({
@@ -93,6 +85,7 @@ export default function ManageTenants() {
         ktp: digitsKtp,
         avatar,
       });
+      await syncDataForRole('owner').catch(() => {});
     } catch (submitError) {
       setError(submitError.message || 'Gagal menambahkan penghuni.');
       return;

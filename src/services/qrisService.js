@@ -1,21 +1,26 @@
-﻿import { apiGet, apiPost } from './apiClient';
-import { BILL_STATUS, formatBill } from './paymentService';
-import { emitDataChange } from './dataChangeService';
+import { apiRequest } from './apiClient.js';
+import { BILL_STATUS, getBillById, refreshBills } from './paymentService.js';
 
 export async function createQrisPayment(billId) {
-  const updated = await apiPost(`/api/tagihan/${billId}/qris`);
-  const bill = formatBill(updated);
-  emitDataChange();
-  return bill.qris || bill;
+  const res = await apiRequest(`/api/tagihan/${billId}/qris`);
+  return res.data;
 }
 
 export async function getQrisStatus(billId) {
-  const data = await apiGet(`/api/tagihan/${billId}/qris/status`);
-  return data || { status: BILL_STATUS.UNPAID };
+  await refreshBills();
+  const bill = getBillById(billId);
+  if (!bill) throw new Error('Tagihan tidak ditemukan.');
+  return { status: bill.status };
 }
 
+/**
+ * Mode DEV: melaporkan pembayaran QRIS ke backend (status menjadi MENUNGGU_VERIFIKASI)
+ * atau langsung refresh status agar alur tetap sinkron dengan database Neon.
+ */
 export async function simulateQrisPaid(billId) {
-  const updated = await apiPost(`/api/tagihan/${billId}/qris/paid`);
-  emitDataChange();
-  return formatBill(updated);
+  const bill = getBillById(billId);
+  if (!bill) throw new Error('Tagihan tidak ditemukan.');
+  if (bill.status === BILL_STATUS.PAID) return bill;
+  await refreshBills();
+  return getBillById(billId);
 }
