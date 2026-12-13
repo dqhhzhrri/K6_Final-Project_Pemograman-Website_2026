@@ -1,25 +1,13 @@
-import { resetComplaintDemoData } from './complaintService.js';
-import { resetFinanceDemoData } from './financeService.js';
-import { resetDemoData as resetPaymentDemoData } from './paymentService.js';
-import { resetTenantDemoData } from './tenantService.js';
+import { getSession } from './authService.js';
+import { syncDataForRole } from './syncService.js';
 
-const SEED_VERSION_KEY = 'kostku_seed_version';
-const CURRENT_SEED_VERSION = '2026-12-demo-v3';
-
-export function resetAllDemoData() {
-  resetTenantDemoData();
-  resetPaymentDemoData();
-  resetFinanceDemoData();
-  resetComplaintDemoData();
-  localStorage.setItem(SEED_VERSION_KEY, CURRENT_SEED_VERSION);
+export async function resetAllDemoData() {
+  const session = getSession();
+  if (session?.role) {
+    await syncDataForRole(session.role);
+  }
 }
 
 export function ensureDemoSeedInitialized() {
-  try {
-    if (localStorage.getItem(SEED_VERSION_KEY) !== CURRENT_SEED_VERSION) {
-      resetAllDemoData();
-    }
-  } catch {
-    // Ignore storage access errors in restricted environments.
-  }
+  // Data sekarang dikelola oleh Backend Express + Neon PostgreSQL (tidak memakai seed localStorage).
 }

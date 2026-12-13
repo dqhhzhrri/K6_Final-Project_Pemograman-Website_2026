@@ -1,5 +1,6 @@
 import { RiZoomInLine } from '@remixicon/react';
 import { getProofImageUrl } from '../../services/paymentService';
+import { DEFAULT_AVATAR } from '../../services/tenantService';
 
 function formatRupiah(amount) {
   return `Rp ${new Intl.NumberFormat('id-ID').format(amount)}`;
@@ -120,9 +121,13 @@ export default function VerificationCard({
     <article className="kost-card verification-card">
       <div className="verification-user">
         <img
-          src={item.avatar}
+          src={item.avatar || DEFAULT_AVATAR}
           alt={item.name}
           className="verification-avatar"
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.src = DEFAULT_AVATAR;
+          }}
         />
         <div>
           <div className="verification-user-name">{item.name}</div>

@@ -4,11 +4,13 @@ import { RiArrowLeftSLine, RiArrowRightSLine } from '@remixicon/react';
 import SummaryCard from '../../components/owner/SummaryCard';
 import DashboardDetailModal from '../../components/owner/DashboardDetailModal';
 import {
+  DEFAULT_AVATAR,
   deleteRoom,
   deleteTenant,
   getRooms,
   getTenants,
 } from '../../services/tenantService';
+import { syncDataForRole } from '../../services/syncService';
 import { getComplaints } from '../../services/complaintService';
 import { getMonthlyFinancialSummary, getOverdueBillSummary } from '../../services/financeService';
 import useKostkuData from '../../hooks/useKostkuData';
@@ -76,18 +78,30 @@ export default function OwnerDashboard() {
     });
   }
 
-  function handleDeleteRoom(room) {
-    deleteRoom(room.id);
-    setSelection(null);
-    setBannerClosed(false);
-    setActionMessage(`Kamar ${room.id} berhasil dihapus dari Daftar Kamar.`);
+  async function handleDeleteRoom(room) {
+    try {
+      await deleteRoom(room.id);
+      await syncDataForRole('owner').catch(() => {});
+      setSelection(null);
+      setBannerClosed(false);
+      setActionMessage(`Kamar ${room.id} berhasil dihapus dari Daftar Kamar.`);
+    } catch (err) {
+      setBannerClosed(false);
+      setActionMessage(err?.message || 'Gagal menghapus kamar.');
+    }
   }
 
-  function handleDeleteTenant(tenant) {
-    deleteTenant(tenant.id);
-    setSelection(null);
-    setBannerClosed(false);
-    setActionMessage(`Penghuni ${tenant.name} berhasil dihapus dari Daftar Penghuni.`);
+  async function handleDeleteTenant(tenant) {
+    try {
+      await deleteTenant(tenant.id);
+      await syncDataForRole('owner').catch(() => {});
+      setSelection(null);
+      setBannerClosed(false);
+      setActionMessage(`Penghuni ${tenant.name} berhasil dihapus dari Daftar Penghuni.`);
+    } catch (err) {
+      setBannerClosed(false);
+      setActionMessage(err?.message || 'Gagal menghapus penghuni.');
+    }
   }
 
   return (
@@ -269,9 +283,13 @@ export default function OwnerDashboard() {
                   onClick={() => setSelection({ type: 'tenant', data: tenant })}
                 >
                   <img
-                    src={tenant.avatar}
+                    src={tenant.avatar || DEFAULT_AVATAR}
                     alt={tenant.name}
                     className="tenant-avatar"
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = DEFAULT_AVATAR;
+                    }}
                   />
                   <hr className="tenant-divider" />
                   <div className="tenant-info">

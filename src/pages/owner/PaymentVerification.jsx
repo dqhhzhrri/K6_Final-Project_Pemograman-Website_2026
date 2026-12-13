@@ -16,6 +16,7 @@ import {
   verifyPayment,
 } from '../../services/paymentService';
 import { getTenants } from '../../services/tenantService';
+import { syncDataForRole } from '../../services/syncService';
 import useKostkuData from '../../hooks/useKostkuData';
 
 const STATUS_OPTIONS = [
@@ -197,9 +198,10 @@ export default function PaymentVerification() {
     return true;
   });
 
-  function handleApprove(target) {
+  async function handleApprove(target) {
     try {
-      verifyPayment(target.id, { approved: true });
+      await verifyPayment(target.id, { approved: true });
+      await syncDataForRole('owner').catch(() => {});
       setError('');
       closePreviewModal();
     } catch (err) {
@@ -212,13 +214,14 @@ export default function PaymentVerification() {
     setRejectReason('');
   }
 
-  function handleConfirmReject(e) {
+  async function handleConfirmReject(e) {
     e.preventDefault();
     if (!rejectTarget) return;
 
     const note = rejectReason.trim() || 'Bukti pembayaran tidak valid';
     try {
-      verifyPayment(rejectTarget.id, { approved: false, note });
+      await verifyPayment(rejectTarget.id, { approved: false, note });
+      await syncDataForRole('owner').catch(() => {});
       setError('');
       closePreviewModal();
       setRejectTarget(null);

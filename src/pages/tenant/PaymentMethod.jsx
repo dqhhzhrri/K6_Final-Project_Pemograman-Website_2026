@@ -62,7 +62,7 @@ export default function PaymentMethod() {
             ))}
           </div>
 
-+          {method === 'qris' && (
+          {method === 'qris' && (
             <PaymentQRIS
               bill={bill}
               onPaid={() => navigate('/tenant/dashboard', { replace: true })}
