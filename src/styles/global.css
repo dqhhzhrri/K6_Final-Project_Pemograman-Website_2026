@@ -265,6 +265,11 @@ select {
   transition: all 0.15s ease;
 }
 
+.quick-pill-btn--equal-width {
+  width: 14.5rem;
+  max-width: 100%;
+}
+
 .quick-pill-btn:hover {
   background-color: var(--accent-dark);
   color: #FFFFFF;
@@ -1213,6 +1218,15 @@ select {
   align-items: center;
   gap: 0.6rem;
   flex-wrap: wrap;
+}
+
+.photo-upload-actions .quick-pill-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  white-space: nowrap;
 }
 
 .photo-file-input {

@@ -16,7 +16,9 @@ export default function BillDetail() {
   return (
     <section className="t-card">
       <h1 className="pay-title">Tagihan {bill.month} {bill.year}</h1>
-      <StatusBadge status={bill.status} />
+      <div className="bill-detail-status">
+        <StatusBadge status={bill.status} />
+      </div>
       {rows.map(([k, v]) => <div className="info-row" key={k}><span>{k}</span><span>{v}</span></div>)}
       {bill.note && <p className="form-error">{bill.note}</p>}
       {canPay && <Link to="/tenant/pembayaran" className="k-btn k-btn--primary">{bill.status === BILL_STATUS.PENDING_PAYMENT ? 'Lanjutkan Pembayaran' : 'Bayar'}</Link>}
