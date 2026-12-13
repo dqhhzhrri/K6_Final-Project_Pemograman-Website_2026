@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { RiMore2Fill } from '@remixicon/react';
 import Button from '../common/Button';
 import StatusBadge from '../common/StatusBadge';
-import { BILL_STATUS, canStartPayment } from '../../services/paymentService';
+import { BILL_STATUS, canStartPayment, getReuploadPath } from '../../services/paymentService';
 import { formatRupiah } from '../../utils/format';
 
 function getNote(bill) {
@@ -13,7 +13,7 @@ function getNote(bill) {
     case BILL_STATUS.PAID:
       return 'Terima kasih, pembayaran sudah dikonfirmasi.';
     case BILL_STATUS.REJECTED:
-      return `Pembayaran ditolak${bill.note ? `: ${bill.note}` : ''}. Silakan bayar ulang.`;
+      return `Pembayaran ditolak${bill.note ? `: ${bill.note}` : ''}. Silakan upload ulang bukti pembayaran.`;
     case BILL_STATUS.PENDING_PAYMENT:
       return 'QRIS sudah dibuat, tapi pembayaran belum diterima. Selesaikan sebelum QR kadaluarsa.';
     case BILL_STATUS.EXPIRED:
@@ -37,11 +37,16 @@ export default function BillCard({ bill }) {
   }, []);
 
   const canPay = canStartPayment(bill);
-  const payLabel = bill.status === BILL_STATUS.PENDING_PAYMENT ? 'Lanjutkan Pembayaran' : 'Bayar';
+  const isRejected = bill.status === BILL_STATUS.REJECTED;
+  const payLabel = isRejected
+    ? 'Upload Ulang'
+    : bill.status === BILL_STATUS.PENDING_PAYMENT
+      ? 'Lanjutkan Pembayaran'
+      : 'Bayar';
 
   function goToPayment() {
     setMenuOpen(false);
-    navigate('/tenant/pembayaran');
+    navigate(isRejected ? getReuploadPath(bill) : '/tenant/pembayaran');
   }
 
   return (
