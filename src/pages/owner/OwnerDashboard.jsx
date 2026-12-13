@@ -60,12 +60,18 @@ export default function OwnerDashboard() {
   const addedTenant = location.state?.addedTenant;
   const addedRoom = location.state?.addedRoom;
   const addedRoomCode = location.state?.addedRoomCode;
+  const updatedTenant = location.state?.updatedTenant;
+  const updatedRoomCode = location.state?.updatedRoomCode;
 
   const routeBanner = addedTenant
     ? `Penghuni baru ${addedTenant} (${addedRoom}) berhasil ditambahkan ke Daftar Penghuni.`
-    : addedRoomCode
-      ? `Kamar baru Kamar ${addedRoomCode} berhasil ditambahkan ke Daftar Kamar.`
-      : '';
+    : updatedTenant
+      ? `Data penghuni ${updatedTenant} berhasil diperbarui.`
+      : addedRoomCode
+        ? `Kamar baru Kamar ${addedRoomCode} berhasil ditambahkan ke Daftar Kamar.`
+        : updatedRoomCode
+          ? `Data Kamar ${updatedRoomCode} berhasil diperbarui.`
+          : '';
 
   const bannerMessage = actionMessage || (bannerClosed ? '' : routeBanner);
 
@@ -104,6 +110,14 @@ export default function OwnerDashboard() {
     }
   }
 
+  function handleEditRoom(room) {
+    navigate('/owner/kamar', { state: { editRoom: room } });
+  }
+
+  function handleEditTenant(tenant) {
+    navigate('/owner/penghuni', { state: { editTenant: tenant } });
+  }
+
   return (
     <div>
       {bannerMessage && (
@@ -136,14 +150,14 @@ export default function OwnerDashboard() {
             <div className="quick-actions-list">
               <button
                 type="button"
-                className="quick-pill-btn"
+                className="quick-pill-btn quick-pill-btn--equal-width"
                 onClick={() => navigate('/owner/penghuni')}
               >
                 Tambah Penghuni
               </button>
               <button
                 type="button"
-                className="quick-pill-btn"
+                className="quick-pill-btn quick-pill-btn--equal-width"
                 onClick={() => navigate('/owner/kamar')}
               >
                 Tambah Kamar
@@ -316,6 +330,8 @@ export default function OwnerDashboard() {
         key={selection ? `${selection.type}-${selection.data.id}` : 'closed'}
         selection={selection}
         onClose={() => setSelection(null)}
+        onEditRoom={handleEditRoom}
+        onEditTenant={handleEditTenant}
         onDeleteRoom={handleDeleteRoom}
         onDeleteTenant={handleDeleteTenant}
       />

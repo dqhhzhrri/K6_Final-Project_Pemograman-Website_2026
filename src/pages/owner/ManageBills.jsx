@@ -2,6 +2,24 @@ import { useState } from 'react';
 import Button from '../../components/common/Button';
 import { addFinancialTransaction } from '../../services/financeService';
 
+const TRANSACTION_CATEGORIES = {
+  Pemasukan: [
+    'Sewa Kamar',
+    'Biaya tambahan Penghuni',
+    'Denda & Ganti Rugi',
+    'Uang Jaminan',
+    'Pemasukan Lainnya',
+  ],
+  Pengeluaran: [
+    'Utilitas',
+    'Perawatan & Perbaikan',
+    'Kebersihan & Keamanan',
+    'Perlengkapan & Inventaris',
+    'Pengembalian Deposit',
+    'Pengeluaran Lainnya',
+  ],
+};
+
 function localDateKey(date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -40,7 +58,14 @@ export default function ManageBills() {
         <div className="tenant-form-grid">
           <label className="k-field">
             <span>Jenis Transaksi</span>
-            <select className="k-input" value={type} onChange={(event) => setType(event.target.value)}>
+            <select
+              className="k-input"
+              value={type}
+              onChange={(event) => {
+                setType(event.target.value);
+                setCategory('');
+              }}
+            >
               <option value="Pemasukan">Pemasukan</option>
               <option value="Pengeluaran">Pengeluaran</option>
             </select>
@@ -55,7 +80,21 @@ export default function ManageBills() {
           </label>
           <label className="k-field">
             <span>Kategori</span>
-            <input className="k-input" value={category} onChange={(event) => setCategory(event.target.value)} placeholder="Contoh: Operasional" required />
+            <select
+              className="k-input"
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+              required
+            >
+              <option value="" disabled>
+                Pilih kategori
+              </option>
+              {TRANSACTION_CATEGORIES[type].map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
           </label>
           <label className="k-field">
             <span>Nominal (Rp)</span>
@@ -63,7 +102,14 @@ export default function ManageBills() {
           </label>
         </div>
         {error && <div className="tenant-form-error" role="alert">{error}</div>}
-        {success && <div className="dashboard-success-banner" role="status">{success}</div>}
+        {success && (
+          <div
+            className="dashboard-success-banner finance-transaction-success"
+            role="status"
+          >
+            {success}
+          </div>
+        )}
         <div className="tenant-form-actions">
           <Button type="submit" variant="primary">Simpan Transaksi</Button>
         </div>

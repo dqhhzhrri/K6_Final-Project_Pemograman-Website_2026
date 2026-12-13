@@ -4,8 +4,9 @@ import { RiCloseLine, RiImageAddLine } from '@remixicon/react';
 import Button from '../../components/common/Button';
 import { getSession } from '../../services/authService';
 import {
+  BILL_STATUS,
   METHOD_LABELS,
-  MANUAL_PAYMENT_METHODS,
+  PAYMENT_METHODS,
   canStartPayment,
   getBillForTenant,
   submitPayment,
@@ -34,8 +35,7 @@ export default function UploadProof() {
 
   useEffect(() => () => filesRef.current.forEach((f) => URL.revokeObjectURL(f.url)), []);
 
-  if (method === 'qris') return <Navigate to="/tenant/pembayaran" replace />;
-  if (!canStartPayment(bill) || !MANUAL_PAYMENT_METHODS.includes(method)) {
+  if (!canStartPayment(bill) || !PAYMENT_METHODS.includes(method)) {
     return <Navigate to="/tenant/dashboard" replace />;
   }
 
@@ -98,6 +98,12 @@ export default function UploadProof() {
             ? 'Unggah foto bukti pembayaranmu agar bisa diverifikasi pemilik kos.'
             : 'Untuk pembayaran tunai, bukti opsional.'}
         </p>
+
+                {bill.status === BILL_STATUS.REJECTED && (
+          <div className="form-error" role="alert">
+            Pembayaran sebelumnya ditolak{bill.note ? `: ${bill.note}` : ''}. Unggah bukti yang baru.
+          </div>
+        )}
 
         <div className="upload-summary">
           <div className="info-row">
