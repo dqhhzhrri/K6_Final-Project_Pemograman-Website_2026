@@ -1,27 +1,18 @@
+import { apiRequest } from './apiClient.js';
 import { emitDataChange } from './dataChangeService.js';
-
-const BILLS_KEY = 'kostku_bills';
-const TENANTS_KEY = 'kostku_tenants';
+import { DEFAULT_AVATAR } from './tenantService.js';
 
 export const BILL_STATUS = {
   UNPAID: 'belum_bayar',
   PENDING: 'menunggu',
   PAID: 'lunas',
   REJECTED: 'ditolak',
-  PENDING_PAYMENT: 'menunggu_pembayaran', 
+  PENDING_PAYMENT: 'menunggu_pembayaran',
   EXPIRED: 'kadaluarsa',
 };
 
 export const PAYMENT_METHODS = ['qris', 'transfer', 'cash', 'ewallet'];
-
 export const MANUAL_PAYMENT_METHODS = ['transfer', 'cash', 'ewallet'];
-
-export function canStartPayment(bill) {
-  return (
-    !!bill &&
-    [BILL_STATUS.UNPAID, BILL_STATUS.REJECTED, BILL_STATUS.EXPIRED, BILL_STATUS.PENDING_PAYMENT].includes(bill.status)
-  );
-}
 
 export const METHOD_LABELS = {
   qris: 'QRIS',
@@ -30,8 +21,7 @@ export const METHOD_LABELS = {
   cash: 'Tunai (Cash)',
 };
 
-// data dummy 
-export const OWNER_PAYMENT_INFO = {
+export let OWNER_PAYMENT_INFO = {
   ownerName: 'Bu Kos',
   bank: { name: 'BCA', number: '1234567890', holder: 'Bu Kos' },
   ewallets: [
@@ -56,268 +46,177 @@ const MONTH_NAMES = [
   'Desember',
 ];
 
-function createSeedBills() {
-  const today = new Date();
-  const year = today.getFullYear();
-  const monthIndex = today.getMonth();
-  const month = String(monthIndex + 1).padStart(2, '0');
-  const submittedAt1 = new Date(year, monthIndex, 7, 14, 20).toISOString();
-  const submittedAt2 = new Date(year, monthIndex, 6, 10, 15).toISOString();
-  const paidAt3 = new Date(year, monthIndex, 2, 9, 0).toISOString();
-  const verifiedAt3 = new Date(year, monthIndex, 2, 11, 30).toISOString();
-  const rejectedAt4 = new Date(year, monthIndex, 4, 16, 45).toISOString();
+const DB_TO_FE_STATUS = {
+  BELUM_BAYAR: BILL_STATUS.UNPAID,
+  MENUNGGU_VERIFIKASI: BILL_STATUS.PENDING,
+  LUNAS: BILL_STATUS.PAID,
+  DITOLAK: BILL_STATUS.REJECTED,
+};
 
-  const demoBills = [
-    {
-      tenantId: 'tenant-1',
-      room: 'A',
-      name: 'Einstein',
-      amount: 1500000,
-      status: BILL_STATUS.PENDING,
-      method: 'transfer',
-      paidAt: submittedAt1,
-      verifiedAt: null,
-      note: '',
-    },
-    {
-      tenantId: 'tenant-2',
-      room: 'B',
-      name: 'Steven',
-      amount: 1500000,
-      status: BILL_STATUS.PENDING,
-      method: 'ewallet',
-      paidAt: submittedAt2,
-      verifiedAt: null,
-      note: '',
-    },
-    {
-      tenantId: 'tenant-3',
-      room: 'E',
-      name: 'Nikola',
-      amount: 1500000,
-      status: BILL_STATUS.PAID,
-      method: 'ewallet',
-      paidAt: paidAt3,
-      verifiedAt: verifiedAt3,
-      note: '',
-    },
-    {
-      tenantId: 'tenant-4',
-      room: 'C',
-      name: 'Marie',
-      amount: 1200000,
-      status: BILL_STATUS.REJECTED,
-      method: 'transfer',
-      paidAt: rejectedAt4,
-      verifiedAt: null,
-      note: 'Foto bukti transfer buram, mohon unggah ulang',
-    },
-    {
-      tenantId: 'tenant-5',
-      room: 'D',
-      name: 'Galileo',
-      amount: 1200000,
-      status: BILL_STATUS.UNPAID,
-      method: null,
-      paidAt: null,
-      verifiedAt: null,
-      note: '',
-    },
-  ];
+const LOG_ACTION_TO_TYPE = {
+  UPLOAD_BUKTI: 'submitted',
+  SETUJUI_LUNAS: 'approved',
+  TOLAK_BUKTI: 'rejected',
+};
 
-  let liveTenantIds = new Set(demoBills.map((tenant) => tenant.tenantId));
-  const savedTenants = localStorage.getItem(TENANTS_KEY);
-  if (savedTenants !== null) {
-    try {
-      const tenants = JSON.parse(savedTenants);
-      if (Array.isArray(tenants)) {
-        liveTenantIds = new Set(tenants.map((tenant) => tenant.id));
-      }
-    } catch {
-      liveTenantIds = new Set();
-    }
-  }
+let billsCache = [];
 
-  return demoBills
-    .filter((tenant) => liveTenantIds.has(tenant.tenantId))
-    .map((tenant, index) => ({
-      id: `bill-${year}-${month}-${tenant.tenantId}`,
-      tenantId: tenant.tenantId,
-      room: tenant.room,
-      month: MONTH_NAMES[monthIndex],
-      year,
-      amount: tenant.amount,
-      dueDate: `${year}-${month}-05`,
-      status: tenant.status,
-      method: tenant.method,
-      proofs: [],
-      paidAt: tenant.paidAt,
-      verifiedAt: tenant.verifiedAt,
-      note: tenant.note,
-      history: [],
-      receipt: tenant.paidAt
-        ? {
-            date: `${String(index + 1).padStart(2, '0')} ${MONTH_NAMES[monthIndex]} ${year} | 09:00 WIB`,
-            reference: `DEMO-${year}${month}-${String(index + 1).padStart(4, '0')}`,
-            source: `${tenant.name.toUpperCase()} (DEMO)`,
-            txType: 'Pembayaran sewa',
-            targetBank: 'KostKu',
-          }
-        : null,
+function formatReceiptDate(isoValue) {
+  if (!isoValue) return 'Tanggal tidak tersedia';
+  return `${new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(isoValue))} WIB`;
+}
+
+function mapApiBill(bill) {
+  const monthIdx = Math.max(0, Math.min(11, (Number(bill.bulan) || 1) - 1));
+  const method = bill.metodeBayar ? String(bill.metodeBayar).toLowerCase() : null;
+  const rawLogs = Array.isArray(bill.history)
+    ? bill.history
+    : Array.isArray(bill.log)
+      ? bill.log
+      : [];
+
+  const history = rawLogs
+    .filter((entry) => LOG_ACTION_TO_TYPE[entry.aksi])
+    .map((entry) => ({
+      type: LOG_ACTION_TO_TYPE[entry.aksi],
+      method,
+      note: entry.aksi === 'TOLAK_BUKTI' ? entry.keterangan : '',
+      at: entry.createdAt,
     }));
+
+  const dueDate = bill.jatuhTempo
+    ? String(bill.jatuhTempo).slice(0, 10)
+    : `${bill.tahun}-${String(bill.bulan || 1).padStart(2, '0')}-05`;
+
+  return {
+    id: bill.id,
+    kodeInvoice: bill.kodeInvoice,
+    tenantId: bill.penghuniId ?? bill.penghuni?.id ?? null,
+    tenantName: bill.penghuni?.nama || 'Penghuni',
+    tenantAvatar: bill.penghuni?.avatarUrl || DEFAULT_AVATAR,
+    room: bill.kamar?.nomorKamar || '-',
+    month: MONTH_NAMES[monthIdx],
+    year: bill.tahun,
+    amount: Number(bill.totalNominal) || 0,
+    dueDate,
+    status: DB_TO_FE_STATUS[bill.status] || BILL_STATUS.UNPAID,
+    method,
+    proofs: Array.isArray(bill.buktiBayarUrls) ? bill.buktiBayarUrls : [],
+    paidAt: bill.paidAt || null,
+    verifiedAt: bill.verifiedAt || null,
+    note: bill.catatanAdmin || '',
+    detailItem: bill.detailItem || [],
+    history,
+    receipt: bill.paidAt
+      ? {
+          date: formatReceiptDate(bill.paidAt),
+          reference: bill.kodeInvoice || `INV-${bill.id}`,
+          source: (bill.penghuni?.nama || 'Penghuni').toUpperCase(),
+          txType: 'Pembayaran sewa',
+          targetBank: 'KostKu',
+        }
+      : null,
+  };
 }
 
-function read() {
-  try {
-    const data = JSON.parse(localStorage.getItem(BILLS_KEY));
-    if (Array.isArray(data)) return data;
-  } catch {
-    // Invalid saved data is replaced with demo bills.
-  }
-  const seed = createSeedBills();
-  localStorage.setItem(BILLS_KEY, JSON.stringify(seed));
-  return seed;
+export function setBillsCache(apiBills = []) {
+  billsCache = Array.isArray(apiBills) ? apiBills.map(mapApiBill) : [];
 }
 
-function write(bills) {
-  localStorage.setItem(BILLS_KEY, JSON.stringify(bills));
+export function setOwnerPaymentInfoCache(info) {
+  if (!info) return;
+  OWNER_PAYMENT_INFO = {
+    ownerName: info.ownerName || OWNER_PAYMENT_INFO.ownerName,
+    bank: info.bank?.number ? info.bank : OWNER_PAYMENT_INFO.bank,
+    ewallets:
+      Array.isArray(info.ewallets) && info.ewallets.length > 0
+        ? info.ewallets
+        : OWNER_PAYMENT_INFO.ewallets,
+  };
 }
 
-function getLiveTenantIds() {
-  const raw = localStorage.getItem(TENANTS_KEY);
-  if (raw === null) return null;
-  try {
-    const tenants = JSON.parse(raw);
-    return Array.isArray(tenants)
-      ? new Set(tenants.map((tenant) => tenant.id))
-      : null;
-  } catch {
-    return null;
-  }
+export function clearBillsCache() {
+  billsCache = [];
 }
 
-function updateTenantPaymentStatus(tenantId, status) {
-  let tenants;
-  try {
-    tenants = JSON.parse(localStorage.getItem(TENANTS_KEY));
-  } catch {
-    return;
-  }
-  if (!Array.isArray(tenants)) return;
-
-  const tenantStatus =
-    status === BILL_STATUS.PAID
-      ? 'Lunas'
-      : status === BILL_STATUS.PENDING
-        ? 'Menunggu Verifikasi'
-        : 'Belum Lunas';
-  localStorage.setItem(
-    TENANTS_KEY,
-    JSON.stringify(
-      tenants.map((tenant) =>
-        tenant.id === tenantId ? { ...tenant, status: tenantStatus } : tenant
-      )
-    )
+export function canStartPayment(bill) {
+  return (
+    !!bill &&
+    [
+      BILL_STATUS.UNPAID,
+      BILL_STATUS.REJECTED,
+      BILL_STATUS.EXPIRED,
+      BILL_STATUS.PENDING_PAYMENT,
+    ].includes(bill.status)
   );
 }
 
-function update(billId, changes) {
-  const bills = read();
-  const existing = bills.find((bill) => bill.id === billId);
-  if (!existing) throw new Error('Tagihan tidak ditemukan.');
-  const updated = { ...existing, ...changes };
-  write(bills.map((bill) => (bill.id === billId ? updated : bill)));
-  updateTenantPaymentStatus(updated.tenantId, updated.status);
-  emitDataChange();
-  return updated;
-}
-
 export function getBills() {
-  const liveTenantIds = getLiveTenantIds();
-  const bills = read();
-  return liveTenantIds
-    ? bills.filter((bill) => liveTenantIds.has(bill.tenantId))
-    : bills;
+  return billsCache;
 }
 
 export function getBillById(billId) {
-  return getBills().find((bill) => bill.id === billId) ?? null;
+  return billsCache.find((bill) => String(bill.id) === String(billId)) ?? null;
 }
 
 export function getBillForTenant(tenantId) {
   return (
-    getBills()
-      .filter((bill) => bill.tenantId === tenantId)
+    billsCache
+      .filter((bill) => String(bill.tenantId) === String(tenantId))
       .sort((a, b) => b.dueDate.localeCompare(a.dueDate))[0] ?? null
   );
 }
 
-export function createBillForTenant({ tenantId, room, amount, date = new Date() }) {
-  const year = date.getFullYear();
-  const monthIndex = date.getMonth();
-  const month = String(monthIndex + 1).padStart(2, '0');
-  const id = `bill-${year}-${month}-${tenantId}`;
-  const bills = read();
-  const existing = bills.find((bill) => bill.id === id);
-  if (existing) return existing;
-
-  const bill = {
-    id,
-    tenantId,
-    room,
-    month: MONTH_NAMES[monthIndex],
-    year,
-    amount: Number(amount),
-    dueDate: `${year}-${month}-05`,
-    status: BILL_STATUS.UNPAID,
-    method: null,
-    proofs: [],
-    paidAt: null,
-    verifiedAt: null,
-    note: '',
-    history: [],
-    receipt: null,
-  };
-  write([...bills, bill]);
+export async function refreshBills() {
+  const res = await apiRequest('/api/tagihan?limit=100');
+  setBillsCache(res.data);
   emitDataChange();
-  return bill;
+  return billsCache;
 }
 
-export function deleteBillsForTenant(tenantId) {
-  write(read().filter((bill) => bill.tenantId !== tenantId));
+export async function submitPayment(billId, { method, files = [] }) {
+  if (!PAYMENT_METHODS.includes(method)) {
+    throw new Error('Metode pembayaran tidak valid.');
+  }
+
+  const formData = new FormData();
+  formData.append('method', method.toUpperCase());
+  for (const file of files) {
+    formData.append('proofs', file);
+  }
+
+  const res = await apiRequest(`/api/tagihan/${billId}/upload-bukti`, {
+    method: 'POST',
+    body: formData,
+    isFormData: true,
+  });
+
+  const updated = mapApiBill(res.data);
+  billsCache = billsCache.map((b) => (String(b.id) === String(updated.id) ? updated : b));
   emitDataChange();
+  return updated;
 }
 
-function withHistory(bill, entry) {
-  return [...(bill.history ?? []), { ...entry, at: new Date().toISOString() }];
-}
-
-// Penghuni: kirim pembayaran. Status jadi "menunggu" sampai pemilik memverifikasi.
-export function submitPayment(billId, { method, proofs = [] }) {
-  const bill = getBillById(billId);
-  if (!bill) return null;
-  return update(billId, {
-    method,
-    proofs,
-    status: BILL_STATUS.PENDING,
-    paidAt: new Date().toISOString(),
-    note: '',
-    history: withHistory(bill, { type: 'submitted', method }),
+export async function verifyPayment(billId, { approved, note = '' }) {
+  const res = await apiRequest(`/api/tagihan/${billId}/verifikasi`, {
+    method: 'PATCH',
+    requireAdminKey: true,
+    body: {
+      keputusan: approved ? 'SETUJUI' : 'TOLAK',
+      catatan: approved ? '' : note || 'Bukti pembayaran tidak valid',
+    },
   });
-}
 
-// Pemilik: konfirmasi pembayaran. Status jadi "lunas" atau "ditolak" sesuai keputusan pemilik. 
-export function verifyPayment(billId, { approved, note = '' }) {
-  const bill = getBillById(billId);
-  if (!bill) return null;
-  return update(billId, {
-    status: approved ? BILL_STATUS.PAID : BILL_STATUS.REJECTED,
-    note: approved ? '' : note,
-    history: withHistory(bill, {
-      type: approved ? 'approved' : 'rejected',
-      note: approved ? '' : note,
-    }),
-  });
+  const updated = mapApiBill(res.data);
+  billsCache = billsCache.map((b) => (String(b.id) === String(updated.id) ? updated : b));
+  emitDataChange();
+  return updated;
 }
 
 export function getProofImageUrl(item) {
@@ -328,12 +227,22 @@ export function getProofImageUrl(item) {
 }
 
 export function getPendingVerifications() {
-  return getBills().filter((bill) => bill.status === BILL_STATUS.PENDING);
+  return billsCache.filter((bill) => bill.status === BILL_STATUS.PENDING);
 }
 
-export function resetDemoData() {
-  write(createSeedBills());
+export function withHistory(bill, entry) {
+  return [...(bill.history ?? []), { ...entry, at: new Date().toISOString() }];
+}
+
+export function updateBill(billId, changes) {
+  const existing = getBillById(billId);
+  if (!existing) throw new Error('Tagihan tidak ditemukan.');
+  const updated = { ...existing, ...changes };
+  billsCache = billsCache.map((b) => (String(b.id) === String(billId) ? updated : b));
   emitDataChange();
+  return updated;
 }
 
-export { update as updateBill, withHistory };
+export async function resetDemoData() {
+  await refreshBills();
+}

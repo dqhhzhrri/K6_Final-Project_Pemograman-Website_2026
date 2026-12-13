@@ -40,7 +40,7 @@ export default function ManageRooms() {
 
   const previewCode = normalizeRoomCode(roomNumber);
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     setError('');
 
@@ -71,7 +71,7 @@ export default function ManageRooms() {
     }
 
     try {
-      const created = addRoom({
+      const created = await addRoom({
         roomNumber: previewCode,
         price: numericPrice,
         facilities,

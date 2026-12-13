@@ -8,7 +8,7 @@ import { formatDate, formatRupiah, parseDate } from '../../utils/format';
 export default function BillDetail() {
   useKostkuData();
   const user = getSession();
-  const bill = getBillForTenant(user.id);
+  const bill = user ? getBillForTenant(user.id) : null;
   if (!bill) return <p>Belum ada tagihan untukmu.</p>;
   const canPay = canStartPayment(bill);
   const rows = [['Kamar', bill.room], ['Nominal', formatRupiah(bill.amount)], ['Jatuh tempo', formatDate(parseDate(bill.dueDate))]];

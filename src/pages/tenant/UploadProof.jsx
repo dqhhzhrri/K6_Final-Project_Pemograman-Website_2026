@@ -10,10 +10,13 @@ import {
   getBillForTenant,
   submitPayment,
 } from '../../services/paymentService';
-import { MAX_FILE_MB, MAX_IMAGES, compressImage, validateImage } from '../../services/uploadService';
+import { MAX_FILE_MB, MAX_IMAGES, validateImage } from '../../services/uploadService';
+import { syncDataForRole } from '../../services/syncService';
+import useKostkuData from '../../hooks/useKostkuData';
 import { formatRupiah } from '../../utils/format';
 
 export default function UploadProof() {
+  useKostkuData();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const method = params.get('metode');
@@ -74,11 +77,14 @@ export default function UploadProof() {
     setSubmitting(true);
     setError('');
     try {
-      const proofs = await Promise.all(files.map((f) => compressImage(f.file)));
-      submitPayment(bill.id, { method, proofs });
+      await submitPayment(bill.id, {
+        method,
+        files: files.map((f) => f.file),
+      });
+      await syncDataForRole(user?.role).catch(() => {});
       navigate('/tenant/dashboard', { replace: true });
-    } catch {
-      setError('Gagal mengirim bukti. Coba lagi atau gunakan gambar lain.');
+    } catch (err) {
+      setError(err?.message || 'Gagal mengirim bukti. Coba lagi atau gunakan gambar lain.');
       setSubmitting(false);
     }
   }

@@ -10,6 +10,7 @@ import {
 import useKostkuData from '../../hooks/useKostkuData';
 import { getComplaints, respondComplaint } from '../../services/complaintService';
 import { DEFAULT_AVATAR, getTenants } from '../../services/tenantService';
+import { syncDataForRole } from '../../services/syncService';
 
 const MONTH_OPTIONS = [
   { value: '', label: 'Bulan' },
@@ -97,10 +98,11 @@ export default function ManageComplaints() {
     }
   }
 
-  function handleRespond(complaintId, payload) {
+  async function handleRespond(complaintId, payload) {
     try {
       const target = complaints.find((item) => item.id === complaintId);
-      const updated = respondComplaint(complaintId, payload);
+      const updated = await respondComplaint(complaintId, payload);
+      await syncDataForRole('owner').catch(() => {});
       setErrorMessage('');
       closeComplaintModal();
       setFeedbackMessage(

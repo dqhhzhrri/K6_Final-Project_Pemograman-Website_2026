@@ -9,6 +9,7 @@ import {
   normalizeRoomCode,
   readAvatarFile,
 } from '../../services/tenantService';
+import { syncDataForRole } from '../../services/syncService';
 import useKostkuData from '../../hooks/useKostkuData';
 
 export default function ManageTenants() {
@@ -40,7 +41,7 @@ export default function ManageTenants() {
     }
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     setError('');
 
@@ -75,20 +76,16 @@ export default function ManageTenants() {
       return;
     }
 
-    if (!avatar) {
-      setError('Silakan unggah foto wajah penghuni terlebih dahulu.');
-      return;
-    }
-
     let created;
     try {
-      created = addTenant({
+      created = await addTenant({
         name,
         roomNumber: normalizedRoom,
         phone,
         ktp: digitsKtp,
         avatar,
       });
+      await syncDataForRole('owner').catch(() => {});
     } catch (submitError) {
       setError(submitError.message || 'Gagal menambahkan penghuni.');
       return;

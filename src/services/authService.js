@@ -76,6 +76,25 @@ export function getAdminAuthHeaders() {
   };
 }
 
+export async function refreshAdminApprovalKey(signal) {
+  const token = getAuthToken();
+  if (!token) return null;
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/auth/admin-approval-key`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      signal,
+    });
+    if (!res.ok) return null;
+    const payload = await res.json().catch(() => ({}));
+    const key = payload?.data?.adminApprovalKey || null;
+    if (key) sessionStorage.setItem(ADMIN_APPROVAL_KEY, key);
+    return key;
+  } catch {
+    return null;
+  }
+}
+
 export async function login({ email, password, role }) {
   const cleanEmail = String(email || '').trim().toLowerCase();
 

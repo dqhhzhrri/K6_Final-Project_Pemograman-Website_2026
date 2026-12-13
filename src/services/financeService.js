@@ -1,89 +1,8 @@
-import { BILL_STATUS, getBills } from './paymentService.js';
-import { getTenants } from './tenantService.js';
+import { apiRequest } from './apiClient.js';
 import { emitDataChange } from './dataChangeService.js';
+import { BILL_STATUS, getBills } from './paymentService.js';
 
-const TRANSACTIONS_KEY = 'kostku_transactions';
-
-function createSeedTransactions() {
-  const year = new Date().getFullYear();
-  const currentMonth = new Date().getMonth() + 1;
-  const rows = [];
-
-  for (let m = 1; m <= 12; m += 1) {
-    if (m > currentMonth) break;
-    const mm = String(m).padStart(2, '0');
-
-    if (m < currentMonth) {
-      rows.push({
-        id: `seed-tx-${year}-${mm}-rent`,
-        description: `Rekap Sewa Kamar Bulanan (${mm}/${year})`,
-        category: 'Sewa Bulanan',
-        amount: m % 2 === 0 ? 6900000 : 5700000,
-        status: 'Pemasukan',
-        date: `${year}-${mm}-05`,
-      });
-    } else {
-      rows.push({
-        id: `seed-tx-${year}-${mm}-laundry`,
-        description: 'Tambahan Layanan Laundry & Parkir',
-        category: 'Layanan Tambahan',
-        amount: 350000,
-        status: 'Pemasukan',
-        date: `${year}-${mm}-03`,
-      });
-    }
-
-    rows.push(
-      {
-        id: `seed-tx-${year}-${mm}-listrik`,
-        description: 'Tagihan Listrik PLN & Air PDAM',
-        category: 'Utilitas',
-        amount: 950000,
-        status: 'Pengeluaran',
-        date: `${year}-${mm}-06`,
-      },
-      {
-        id: `seed-tx-${year}-${mm}-wifi`,
-        description: 'Langganan WiFi & Kebersihan Kost',
-        category: 'Operasional',
-        amount: 450000,
-        status: 'Pengeluaran',
-        date: `${year}-${mm}-08`,
-      }
-    );
-  }
-
-  rows.push({
-    id: `seed-tx-${year - 1}-12-rent`,
-    description: 'Rekap Sewa Kamar Akhir Tahun',
-    category: 'Sewa Bulanan',
-    amount: 5400000,
-    status: 'Pemasukan',
-    date: `${year - 1}-12-05`,
-  });
-
-  return rows;
-}
-
-function readTransactions() {
-  try {
-    const data = JSON.parse(localStorage.getItem(TRANSACTIONS_KEY));
-    if (Array.isArray(data)) return data;
-  } catch {
-    // Invalid saved data is replaced with seed transactions.
-  }
-  const seed = createSeedTransactions();
-  localStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(seed));
-  return seed;
-}
-
-export function resetFinanceDemoData() {
-  writeTransactions(createSeedTransactions());
-}
-function writeTransactions(transactions) {
-  localStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(transactions));
-  emitDataChange();
-}
+let transactionsCache = [];
 
 function localDateKey(date) {
   const year = date.getFullYear();
@@ -100,7 +19,40 @@ function formatDateLabel(dateString) {
   }).format(new Date(`${dateString}T00:00:00`));
 }
 
-export function addFinancialTransaction({
+function mapApiTransaction(tx) {
+  const dateStr = tx.tanggal ? String(tx.tanggal).slice(0, 10) : localDateKey(new Date());
+  return {
+    id: tx.id,
+    date: dateStr,
+    dateLabel: formatDateLabel(dateStr),
+    month: dateStr.slice(5, 7),
+    year: dateStr.slice(0, 4),
+    description: tx.deskripsi || '',
+    category: tx.kategori || '',
+    amount: Number(tx.nominal) || 0,
+    status: tx.jenis === 'PENGELUARAN' ? 'Pengeluaran' : 'Pemasukan',
+    tagihanId: tx.tagihanId ?? null,
+  };
+}
+
+export function setTransactionsCache(apiTx = []) {
+  transactionsCache = Array.isArray(apiTx)
+    ? apiTx.map(mapApiTransaction).sort((a, b) => b.date.localeCompare(a.date))
+    : [];
+}
+
+export function clearTransactionsCache() {
+  transactionsCache = [];
+}
+
+export async function refreshTransactions() {
+  const res = await apiRequest('/api/transaksi');
+  setTransactionsCache(res.data);
+  emitDataChange();
+  return transactionsCache;
+}
+
+export async function addFinancialTransaction({
   description,
   category,
   amount,
@@ -109,10 +61,9 @@ export function addFinancialTransaction({
 }) {
   const numericAmount = Number(amount);
   if (
-    !description.trim() ||
-    !category.trim() ||
+    !String(description || '').trim() ||
+    !String(category || '').trim() ||
     !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-    !Number.isFinite(Date.parse(`${date}T00:00:00`)) ||
     !Number.isFinite(numericAmount) ||
     numericAmount <= 0
   ) {
@@ -122,59 +73,41 @@ export function addFinancialTransaction({
     throw new Error('Jenis transaksi tidak valid.');
   }
 
-  const transaction = {
-    id: `transaction-${Date.now()}`,
-    description: description.trim(),
-    category: category.trim(),
-    amount: numericAmount,
-    status: type,
-    date,
-  };
-  writeTransactions([...readTransactions(), transaction]);
-  return transaction;
+  const res = await apiRequest('/api/transaksi', {
+    method: 'POST',
+    body: {
+      deskripsi: description.trim(),
+      kategori: category.trim(),
+      nominal: Math.round(numericAmount),
+      jenis: type === 'Pengeluaran' ? 'PENGELUARAN' : 'PEMASUKAN',
+      tanggal: date,
+    },
+  });
+
+  const created = mapApiTransaction(res.data);
+  transactionsCache = [created, ...transactionsCache].sort((a, b) =>
+    b.date.localeCompare(a.date)
+  );
+  emitDataChange();
+  return created;
 }
 
-export function deleteFinancialTransaction(transactionId) {
-  writeTransactions(
-    readTransactions().filter((transaction) => transaction.id !== transactionId)
+export async function deleteFinancialTransaction(transactionId) {
+  await apiRequest(`/api/transaksi/${transactionId}`, { method: 'DELETE' });
+  transactionsCache = transactionsCache.filter(
+    (t) => String(t.id) !== String(transactionId)
   );
+  emitDataChange();
 }
 
 export function getFinancialTransactions() {
-  const tenantsById = new Map(getTenants().map((tenant) => [tenant.id, tenant]));
-  const billTransactions = getBills()
-    .filter((bill) => bill.status === BILL_STATUS.PAID)
-    .map((bill) => {
-      const tenant = tenantsById.get(bill.tenantId);
-      const date = (bill.verifiedAt || bill.paidAt || bill.dueDate).slice(0, 10);
-      return {
-        id: `bill-${bill.id}`,
-        date,
-        dateLabel: formatDateLabel(date),
-        month: date.slice(5, 7),
-        year: date.slice(0, 4),
-        description: `Sewa Kamar ${bill.room} - ${tenant?.name || 'Penghuni'}`,
-        category: 'Sewa Bulanan',
-        amount: bill.amount,
-        status: 'Pemasukan',
-      };
-    });
-
-  const manualTransactions = readTransactions().map((transaction) => ({
-    ...transaction,
-    dateLabel: formatDateLabel(transaction.date),
-    month: transaction.date.slice(5, 7),
-    year: transaction.date.slice(0, 4),
-  }));
-  return [...billTransactions, ...manualTransactions].sort((a, b) =>
-    b.date.localeCompare(a.date)
-  );
+  return transactionsCache;
 }
 
 export function getMonthlyFinancialSummary(date = new Date()) {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const year = String(date.getFullYear());
-  const transactions = getFinancialTransactions().filter(
+  const transactions = transactionsCache.filter(
     (transaction) => transaction.month === month && transaction.year === year
   );
   const income = transactions
@@ -227,7 +160,7 @@ export function getYearlyFinanceChartData(year = new Date().getFullYear()) {
     'Nov',
     'Des',
   ];
-  const transactions = getFinancialTransactions().filter(
+  const transactions = transactionsCache.filter(
     (transaction) => transaction.year === String(year)
   );
 
@@ -250,4 +183,8 @@ export function getYearlyFinanceChartData(year = new Date().getFullYear()) {
       laba: (income - expenses) / 1000000,
     };
   });
+}
+
+export async function resetFinanceDemoData() {
+  await refreshTransactions();
 }
