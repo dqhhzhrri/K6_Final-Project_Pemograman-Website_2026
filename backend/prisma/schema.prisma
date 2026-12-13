@@ -117,9 +117,6 @@ model Tagihan {
   status         StatusTagihan      @default(BELUM_BAYAR)
   metodeBayar    MetodeBayar?
   buktiBayarUrls String[]           @default([]) // Maksimal 5 URL dari Supabase Storage
-  qrisOrderId    String?            // ID pembayaran QRIS
-  qrisQrString   String?            // Payload QRIS sementara
-  qrisExpiresAt  DateTime?          // Masa aktif QRIS
   catatanAdmin   String?            // Alasan penolakan jika DITOLAK
   isAktivasiSewa Boolean            @default(false) // true jika tagihan sewa kamar baru (cek kapasitas)
   paidAt         DateTime?

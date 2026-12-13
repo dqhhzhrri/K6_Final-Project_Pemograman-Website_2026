@@ -5,6 +5,7 @@ import Avatar from '../components/common/Avatar';
 import TenantNotification from '../components/tenant/TenantNotification';
 import useProfilePhoto from '../hooks/useProfilePhoto';
 import { getSession, logout } from '../services/authService';
+import { clearAllDataCaches } from '../services/syncService';
 import '../styles/tenant.css';
 
 const MENU = [
@@ -31,7 +32,7 @@ export default function TenantLayout() {
             <NavLink key={path} to={`/tenant/${path}`} onClick={() => setOpen(false)}>{label}</NavLink>
           ))}
         </nav>
-        <button type="button" className="side-logout" onClick={() => { logout(); navigate('/login', { replace: true }); }}>
+        <button type="button" className="side-logout" onClick={() => { logout(); navigate('/login', { replace: true }); queueMicrotask(() => clearAllDataCaches()); }}>
           <RiLogoutBoxRLine size={18} /> Keluar
         </button>
       </aside>

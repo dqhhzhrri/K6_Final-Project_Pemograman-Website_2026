@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import SummaryCard from '../../components/owner/SummaryCard';
 import FinanceCharts from '../../components/owner/FinanceCharts';
 import TransactionHistory from '../../components/owner/TransactionHistory';
@@ -18,71 +18,45 @@ export default function MonthlyReport() {
   useKostkuData();
   const [activeDetailKey, setActiveDetailKey] = useState(null);
   const [statusFilter, setStatusFilter] = useState('');
-  const [details, setDetails] = useState(null);
-  const [finance, setFinance] = useState({
-    income: 0,
-    expenses: 0,
-    profit: 0,
-    transactions: [],
-  });
-  const [transactions, setTransactions] = useState([]);
-  const [chartData, setChartData] = useState([]);
 
-  useEffect(() => {
-    const now = new Date();
-    Promise.all([
-      getMonthlyFinancialSummary(now),
-      getFinancialTransactions(),
-      getYearlyFinanceChartData(now.getFullYear()),
-    ])
-      .then(([finance, transactions, chartData]) => {
-        const details = {
-          pemasukan: {
-            title: 'Detail Total Pemasukan',
-            total: formatRupiah(finance.income),
-            filterStatus: 'Pemasukan',
-            items: finance.transactions
-              .filter((transaction) => transaction.status === 'Pemasukan')
-              .map((transaction) => ({
-                label: transaction.description,
-                value: formatRupiah(transaction.amount),
-              })),
-          },
-          pengeluaran: {
-            title: 'Detail Total Pengeluaran',
-            total: formatRupiah(finance.expenses),
-            filterStatus: 'Pengeluaran',
-            items: finance.transactions
-              .filter((transaction) => transaction.status === 'Pengeluaran')
-              .map((transaction) => ({
-                label: transaction.description,
-                value: formatRupiah(transaction.amount),
-              })),
-          },
-          laba: {
-            title: 'Detail Laba Bersih',
-            total: formatRupiah(finance.profit),
-            filterStatus: '',
-            items: [
-              { label: 'Total Pemasukan', value: formatRupiah(finance.income) },
-              { label: 'Total Pengeluaran', value: formatRupiah(finance.expenses) },
-            ],
-          },
-        };
-        setFinance(finance);
-        setTransactions(transactions);
-        setChartData(chartData);
-        setDetails(details);
-      })
-      .catch(() => {
-        setFinance({ income: 0, expenses: 0, profit: 0, transactions: [] });
-        setTransactions([]);
-        setChartData([]);
-        setDetails(null);
-      });
-  }, []);
-
-  const activeDetail = details && activeDetailKey ? details[activeDetailKey] : null;
+  const now = new Date();
+  const finance = getMonthlyFinancialSummary(now);
+  const transactions = getFinancialTransactions();
+  const chartData = getYearlyFinanceChartData(now.getFullYear());
+  const details = {
+    pemasukan: {
+      title: 'Detail Total Pemasukan',
+      total: formatRupiah(finance.income),
+      filterStatus: 'Pemasukan',
+      items: finance.transactions
+        .filter((transaction) => transaction.status === 'Pemasukan')
+        .map((transaction) => ({
+          label: transaction.description,
+          value: formatRupiah(transaction.amount),
+        })),
+    },
+    pengeluaran: {
+      title: 'Detail Total Pengeluaran',
+      total: formatRupiah(finance.expenses),
+      filterStatus: 'Pengeluaran',
+      items: finance.transactions
+        .filter((transaction) => transaction.status === 'Pengeluaran')
+        .map((transaction) => ({
+          label: transaction.description,
+          value: formatRupiah(transaction.amount),
+        })),
+    },
+    laba: {
+      title: 'Detail Laba Bersih',
+      total: formatRupiah(finance.profit),
+      filterStatus: '',
+      items: [
+        { label: 'Total Pemasukan', value: formatRupiah(finance.income) },
+        { label: 'Total Pengeluaran', value: formatRupiah(finance.expenses) },
+      ],
+    },
+  };
+  const activeDetail = activeDetailKey ? details[activeDetailKey] : null;
 
   function handleFilterFromModal() {
     if (!activeDetail) return;

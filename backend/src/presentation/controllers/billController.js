@@ -1,67 +1,43 @@
 import {
-  createQrisBill,
-  getBillDetail,
-  getQrisStatus,
+  createBill,
+  deleteBill,
+  getBill,
   listBills,
-  simulateQrisBillPaid,
-  submitBillPayment,
-  verifyBillPayment,
+  updateBill,
 } from '../../application/payment/billService.js';
+import { verifyPayment } from '../../application/payment/verifyPaymentService.js';
 import { asyncHandler, sendSuccess } from '../utils/response.js';
 
 export const getBills = asyncHandler(async (req, res) => {
-  const { data, meta } = await listBills(req.user, req.query);
-  return sendSuccess(res, {
-    message: 'Daftar tagihan berhasil diambil.',
-    data,
-    meta,
-  });
+  const { items, meta } = await listBills(req.user, req.query);
+  return sendSuccess(res, { message: 'Daftar tagihan berhasil diambil.', data: items, meta });
 });
 
-export const getBill = asyncHandler(async (req, res) => {
-  const data = await getBillDetail(req.user, req.params.id);
-  return sendSuccess(res, {
-    message: 'Detail tagihan berhasil diambil.',
-    data,
-  });
+export const getBillDetail = asyncHandler(async (req, res) => {
+  const data = await getBill(req.user, req.params.id);
+  return sendSuccess(res, { message: 'Detail tagihan berhasil diambil.', data });
 });
 
-export const postBillPayment = asyncHandler(async (req, res) => {
-  const data = await submitBillPayment(req.user, req.params.id, req.body || {});
-  return sendSuccess(res, {
-    message: 'Bukti pembayaran berhasil dikirim.',
-    data,
-  });
+export const postBill = asyncHandler(async (req, res) => {
+  const data = await createBill(req.user, req.body || {});
+  return sendSuccess(res, { statusCode: 201, message: 'Tagihan berhasil dibuat.', data });
+});
+
+export const putBill = asyncHandler(async (req, res) => {
+  const data = await updateBill(req.user, req.params.id, req.body || {});
+  return sendSuccess(res, { message: 'Tagihan berhasil diperbarui.', data });
+});
+
+export const removeBill = asyncHandler(async (req, res) => {
+  const data = await deleteBill(req.params.id);
+  return sendSuccess(res, { message: 'Tagihan berhasil dihapus.', data });
 });
 
 export const patchVerifyBill = asyncHandler(async (req, res) => {
-  const data = await verifyBillPayment(req.user, req.params.id, req.body || {});
+  const data = await verifyPayment(req.user, req.params.id, req.body || {});
+  const lunas = data.status === 'LUNAS';
   return sendSuccess(res, {
-    message: 'Status pembayaran berhasil diperbarui.',
-    data,
-  });
-});
-
-export const postQrisBill = asyncHandler(async (req, res) => {
-  const data = await createQrisBill(req.user, req.params.id);
-  return sendSuccess(res, {
-    message: 'QRIS berhasil dibuat.',
-    data,
-  });
-});
-
-export const getQrisBillStatus = asyncHandler(async (req, res) => {
-  const data = await getQrisStatus(req.user, req.params.id);
-  return sendSuccess(res, {
-    message: 'Status QRIS berhasil diambil.',
-    data,
-  });
-});
-
-export const postQrisBillPaid = asyncHandler(async (req, res) => {
-  const data = await simulateQrisBillPaid(req.user, req.params.id);
-  return sendSuccess(res, {
-    message: 'Pembayaran QRIS berhasil diproses.',
+    message: lunas ? 'Pembayaran diverifikasi lunas.' : 'Bukti pembayaran ditolak.',
     data,
   });
 });

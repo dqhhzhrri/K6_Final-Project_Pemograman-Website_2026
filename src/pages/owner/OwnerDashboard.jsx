@@ -4,11 +4,13 @@ import { RiArrowLeftSLine, RiArrowRightSLine } from '@remixicon/react';
 import SummaryCard from '../../components/owner/SummaryCard';
 import DashboardDetailModal from '../../components/owner/DashboardDetailModal';
 import {
+  DEFAULT_AVATAR,
   deleteRoom,
   deleteTenant,
   getRooms,
   getTenants,
 } from '../../services/tenantService';
+import { syncDataForRole } from '../../services/syncService';
 import { getComplaints } from '../../services/complaintService';
 import { getMonthlyFinancialSummary, getOverdueBillSummary } from '../../services/financeService';
 import useKostkuData from '../../hooks/useKostkuData';
@@ -34,50 +36,13 @@ export default function OwnerDashboard() {
   const [selection, setSelection] = useState(null);
   const [actionMessage, setActionMessage] = useState('');
   const [bannerClosed, setBannerClosed] = useState(false);
-  const [dataVersion, setDataVersion] = useState(0);
-  const [dashboardData, setDashboardData] = useState({
-    rooms: [],
-    tenants: [],
-    complaints: [],
-    monthlyFinance: { income: 0, expenses: 0, profit: 0, transactions: [] },
-    overdueSummary: { count: 0, amount: 0 },
-  });
 
-  useEffect(() => {
-    let active = true;
-    async function loadDashboard() {
-      try {
-        const [rooms, tenants, complaints, monthlyFinance, overdueSummary] =
-          await Promise.all([
-            getRooms(),
-            getTenants(),
-            getComplaints(),
-            getMonthlyFinancialSummary(now),
-            getOverdueBillSummary(now),
-          ]);
-        if (active) {
-          setDashboardData({ rooms, tenants, complaints, monthlyFinance, overdueSummary });
-        }
-      } catch {
-        if (active) {
-          setDashboardData({
-            rooms: [],
-            tenants: [],
-            complaints: [],
-            monthlyFinance: { income: 0, expenses: 0, profit: 0, transactions: [] },
-            overdueSummary: { count: 0, amount: 0 },
-          });
-        }
-      }
-    }
-    loadDashboard();
-    return () => {
-      active = false;
-    };
-  }, [now, dataVersion]);
-
-  const { rooms, tenants, complaints, monthlyFinance, overdueSummary } = dashboardData;
+  const rooms = getRooms();
+  const tenants = getTenants();
+  const complaints = getComplaints();
   const openComplaints = complaints.filter((complaint) => complaint.status !== 'Selesai');
+  const monthlyFinance = getMonthlyFinancialSummary(now);
+  const overdueSummary = getOverdueBillSummary(now);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -116,24 +81,26 @@ export default function OwnerDashboard() {
   async function handleDeleteRoom(room) {
     try {
       await deleteRoom(room.id);
+      await syncDataForRole('owner').catch(() => {});
       setSelection(null);
       setBannerClosed(false);
       setActionMessage(`Kamar ${room.id} berhasil dihapus dari Daftar Kamar.`);
-      setDataVersion((value) => value + 1);
-    } catch {
-      setActionMessage('Gagal menghapus kamar.');
+    } catch (err) {
+      setBannerClosed(false);
+      setActionMessage(err?.message || 'Gagal menghapus kamar.');
     }
   }
 
   async function handleDeleteTenant(tenant) {
     try {
       await deleteTenant(tenant.id);
+      await syncDataForRole('owner').catch(() => {});
       setSelection(null);
       setBannerClosed(false);
       setActionMessage(`Penghuni ${tenant.name} berhasil dihapus dari Daftar Penghuni.`);
-      setDataVersion((value) => value + 1);
-    } catch {
-      setActionMessage('Gagal menghapus penghuni.');
+    } catch (err) {
+      setBannerClosed(false);
+      setActionMessage(err?.message || 'Gagal menghapus penghuni.');
     }
   }
 
@@ -316,9 +283,13 @@ export default function OwnerDashboard() {
                   onClick={() => setSelection({ type: 'tenant', data: tenant })}
                 >
                   <img
-                    src={tenant.avatar}
+                    src={tenant.avatar || DEFAULT_AVATAR}
                     alt={tenant.name}
                     className="tenant-avatar"
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = DEFAULT_AVATAR;
+                    }}
                   />
                   <hr className="tenant-divider" />
                   <div className="tenant-info">

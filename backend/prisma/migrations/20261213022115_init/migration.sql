@@ -1,6 +1,3 @@
--- CreateSchema
-CREATE SCHEMA IF NOT EXISTS "public";
-
 -- CreateEnum
 CREATE TYPE "Role" AS ENUM ('ADMIN', 'PENGHUNI');
 
@@ -86,9 +83,6 @@ CREATE TABLE "Tagihan" (
     "status" "StatusTagihan" NOT NULL DEFAULT 'BELUM_BAYAR',
     "metodeBayar" "MetodeBayar",
     "buktiBayarUrls" TEXT[] DEFAULT ARRAY[]::TEXT[],
-    "qrisOrderId" TEXT,
-    "qrisQrString" TEXT,
-    "qrisExpiresAt" TIMESTAMP(3),
     "catatanAdmin" TEXT,
     "isAktivasiSewa" BOOLEAN NOT NULL DEFAULT false,
     "paidAt" TIMESTAMP(3),
@@ -233,4 +227,3 @@ ALTER TABLE "Komplain" ADD CONSTRAINT "Komplain_penghuniId_fkey" FOREIGN KEY ("p
 
 -- AddForeignKey
 ALTER TABLE "TransaksiKeuangan" ADD CONSTRAINT "TransaksiKeuangan_tagihanId_fkey" FOREIGN KEY ("tagihanId") REFERENCES "Tagihan"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-

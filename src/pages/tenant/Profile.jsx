@@ -4,8 +4,8 @@ import Avatar from '../../components/common/Avatar';
 import Button from '../../components/common/Button';
 import useProfilePhoto from '../../hooks/useProfilePhoto';
 import { getRentInfo, getSession } from '../../services/authService';
-import { removeProfilePhoto, setProfilePhoto } from '../../services/profileService';
-import { MAX_FILE_MB, makeAvatar, validateImage } from '../../services/uploadService';
+import { removeProfilePhoto, uploadProfilePhotoFile } from '../../services/profileService';
+import { MAX_FILE_MB, validateImage } from '../../services/uploadService';
 import { formatDate } from '../../utils/format';
 
 export default function Profile() {
@@ -33,21 +33,27 @@ export default function Profile() {
     setBusy(true);
     setError('');
     try {
-      const dataUrl = await makeAvatar(file);
-      setProfilePhoto(user.id, dataUrl);
+      await uploadProfilePhotoFile(user.id, file);
       setMessage('Foto profil berhasil diperbarui.');
-    } catch {
-      setError('Gagal memproses gambar. Coba gambar lain.');
+    } catch (err) {
+      setError(err?.message || 'Gagal mengunggah gambar. Coba gambar lain.');
       setMessage('');
     } finally {
       setBusy(false);
     }
   }
 
-  function handleRemove() {
-    removeProfilePhoto(user.id);
+  async function handleRemove() {
+    setBusy(true);
     setError('');
-    setMessage('Foto profil dihapus.');
+    try {
+      await removeProfilePhoto(user.id);
+      setMessage('Foto profil dihapus.');
+    } catch (err) {
+      setError(err?.message || 'Gagal menghapus foto profil.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
