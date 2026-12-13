@@ -35,6 +35,7 @@ export default function ManageTenants() {
   const [phone, setPhone] = useState(editingTenant?.phone || '');
   const [ktp, setKtp] = useState(editingTenant?.ktp || '');
   const [avatar, setAvatar] = useState(editingTenant?.avatar || '');
+  const [avatarFile, setAvatarFile] = useState(null);
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState('');
 
@@ -49,6 +50,7 @@ export default function ManageTenants() {
     try {
       const dataUrl = await readAvatarFile(file);
       setAvatar(dataUrl);
+      setAvatarFile(file);
       setFileName(file.name);
     } catch (err) {
       setError(err.message || 'Gagal memproses foto wajah.');
@@ -101,6 +103,7 @@ export default function ManageTenants() {
           roomId: roomNumber || null,
           phone,
           ktp: digitsKtp,
+          avatarFile,
         });
       } else {
         created = await addTenant({
@@ -108,7 +111,7 @@ export default function ManageTenants() {
           roomNumber: normalizedRoom,
           phone,
           ktp: digitsKtp,
-          avatar,
+          avatarFile,
         });
       }
       await syncDataForRole('owner').catch(() => {});
@@ -232,49 +235,48 @@ export default function ManageTenants() {
               <span className="k-field-hint">{ktp.length}/16 digit</span>
             </div>
 
-            {!editingTenant && (
-              <div className="k-field tenant-form-full">
-                <label htmlFor="tenant-avatar">Foto Wajah</label>
-                <div className="photo-upload-box">
-                  <img
-                    src={avatar || DEFAULT_AVATAR}
-                    alt="Preview wajah penghuni"
-                    className="photo-upload-preview"
-                  />
-                  <div className="photo-upload-info">
-                    <div className="photo-upload-actions">
-                      <label htmlFor="tenant-avatar" className="quick-pill-btn">
-                        <RiUpload2Line size={15} />
-                        {avatar ? 'Ganti Foto' : 'Pilih Foto Wajah'}
-                      </label>
-                      {avatar && (
-                        <button
-                          type="button"
-                          className="summary-detail-btn"
-                          style={{ marginTop: 0 }}
-                          onClick={() => {
-                            setAvatar('');
-                            setFileName('');
-                          }}
-                        >
-                          Hapus
-                        </button>
-                      )}
-                    </div>
-                    <input
-                      id="tenant-avatar"
-                      type="file"
-                      accept="image/*"
-                      className="photo-file-input"
-                      onChange={handleFileChange}
-                    />
-                    <span className="k-field-hint">
-                      {fileName || 'Format JPG, PNG, atau WEBP (maks. 5 MB)'}
-                    </span>
+            <div className="k-field tenant-form-full">
+              <label htmlFor="tenant-avatar">Foto Wajah</label>
+              <div className="photo-upload-box">
+                <img
+                  src={avatar || DEFAULT_AVATAR}
+                  alt="Preview wajah penghuni"
+                  className="photo-upload-preview"
+                />
+                <div className="photo-upload-info">
+                  <div className="photo-upload-actions">
+                    <label htmlFor="tenant-avatar" className="quick-pill-btn">
+                      <RiUpload2Line size={15} />
+                      {avatarFile || avatar ? 'Ganti Foto' : 'Pilih Foto Wajah'}
+                    </label>
+                    {!editingTenant && avatar && (
+                      <button
+                        type="button"
+                        className="summary-detail-btn"
+                        style={{ marginTop: 0 }}
+                        onClick={() => {
+                          setAvatar('');
+                          setAvatarFile(null);
+                          setFileName('');
+                        }}
+                      >
+                        Hapus
+                      </button>
+                    )}
                   </div>
+                  <input
+                    id="tenant-avatar"
+                    type="file"
+                    accept="image/*"
+                    className="photo-file-input"
+                    onChange={handleFileChange}
+                  />
+                  <span className="k-field-hint">
+                    {fileName || 'Format JPG, PNG, atau WEBP (maks. 2 MB)'}
+                  </span>
                 </div>
               </div>
-            )}
+            </div>
           </div>
 
           {error && (

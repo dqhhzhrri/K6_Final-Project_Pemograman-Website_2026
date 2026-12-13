@@ -198,7 +198,26 @@ export async function deleteRoom(roomId) {
   return roomsCache;
 }
 
-export async function addTenant({ name, email, password, roomNumber, phone, ktp }) {
+function createTenantRequestBody(data, avatarFile) {
+  if (!avatarFile) return { body: data, isFormData: false };
+
+  const body = new FormData();
+  Object.entries(data).forEach(([key, value]) => {
+    body.append(key, value === null ? '' : String(value));
+  });
+  body.append('photo', avatarFile);
+  return { body, isFormData: true };
+}
+
+export async function addTenant({
+  name,
+  email,
+  password,
+  roomNumber,
+  phone,
+  ktp,
+  avatarFile,
+}) {
   const cleanName = String(name || '').trim();
   const roomCode = normalizeRoomCode(roomNumber);
   if (!cleanName || !roomCode) {
@@ -213,17 +232,21 @@ export async function addTenant({ name, email, password, roomNumber, phone, ktp 
     String(email || '').trim().toLowerCase() ||
     `${slug}.${Date.now().toString().slice(-4)}@kostku.id`;
 
+  const tenantData = {
+    nama: cleanName,
+    email: generatedEmail,
+    password: password || 'penghuni123',
+    noHp: String(phone || '').trim(),
+    noKtp: String(ktp || '').trim() || null,
+    nomorKamar: roomCode,
+    createInitialBill: true,
+  };
+  const { body, isFormData } = createTenantRequestBody(tenantData, avatarFile);
+
   const res = await apiRequest('/api/penghuni', {
     method: 'POST',
-    body: {
-      nama: cleanName,
-      email: generatedEmail,
-      password: password || 'penghuni123',
-      noHp: String(phone || '').trim(),
-      noKtp: String(ktp || '').trim() || null,
-      nomorKamar: roomCode,
-      createInitialBill: true,
-    },
+    body,
+    isFormData,
   });
 
   const mapped = mapApiTenant(res.data);
@@ -237,18 +260,23 @@ export async function updateTenant({
   roomId,
   phone,
   ktp,
+  avatarFile,
 }) {
   const cleanName = String(name || '').trim();
   if (!cleanName) throw new Error('Nama penghuni wajib diisi.');
 
+  const tenantData = {
+    nama: cleanName,
+    noHp: String(phone || '').trim(),
+    noKtp: String(ktp || '').trim() || null,
+    kamarId: roomId ? Number(roomId) : null,
+  };
+  const { body, isFormData } = createTenantRequestBody(tenantData, avatarFile);
+
   await apiRequest(`/api/penghuni/${tenantId}`, {
     method: 'PUT',
-    body: {
-      nama: cleanName,
-      noHp: String(phone || '').trim(),
-      noKtp: String(ktp || '').trim() || null,
-      kamarId: roomId ? Number(roomId) : null,
-    },
+    body,
+    isFormData,
   });
 
   await refreshRoomsAndTenants();
