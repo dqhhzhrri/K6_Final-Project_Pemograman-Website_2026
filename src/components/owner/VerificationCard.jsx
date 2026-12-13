@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { RiZoomInLine } from '@remixicon/react';
 import { getProofImageUrl } from '../../services/paymentService';
 import { DEFAULT_AVATAR } from '../../services/tenantService';
@@ -109,6 +110,7 @@ export function ReceiptPreview({
 
 export default function VerificationCard({
   item,
+  busy = false,
   onApprove,
   onReject,
   onPreviewReceipt,
@@ -159,6 +161,7 @@ export default function VerificationCard({
           <button
             type="button"
             className="verify-action-btn reject"
+            disabled={busy}
             onClick={() => onReject?.(item)}
           >
             Tolak
@@ -166,21 +169,39 @@ export default function VerificationCard({
           <button
             type="button"
             className="verify-action-btn approve"
+            disabled={busy}
             onClick={() => onApprove?.(item)}
           >
-            Terima
+            {busy ? 'Memproses...' : 'Terima'}
           </button>
         </div>
       ) : (
         <div className="verification-done-footer">
-          <span className={`status-pill ${isApproved ? 'green' : 'red'}`}>
-            {isApproved ? 'Terverifikasi' : 'Ditolak'}
+          <span
+            className={`status-pill ${
+              isApproved ? 'green' : item.status === 'belum_bayar' ? 'neutral' : 'red'
+            }`}
+          >
+            {isApproved
+              ? 'Terverifikasi'
+              : item.status === 'belum_bayar'
+                ? 'Belum Bayar'
+                : 'Ditolak'}
           </span>
           {item.rejectReason && (
             <span className="verification-note">{item.rejectReason}</span>
           )}
         </div>
       )}
+
+      <div className="mt-2 border-t border-stone-200 pt-2 text-right">
+        <Link
+          to={`/owner/verifikasi/${item.id}`}
+          className="text-xs font-semibold text-stone-700 underline hover:text-stone-950"
+        >
+          Lihat Detail &amp; Log →
+        </Link>
+      </div>
     </article>
   );
 }

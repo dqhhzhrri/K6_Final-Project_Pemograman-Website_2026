@@ -41,13 +41,16 @@ export async function verifyPayment(admin, id, body = {}) {
   }
 
   await prisma.$transaction(async (tx) => {
+    // Pessimistic Row-Level Lock: serialisasi verifikasi jika 2 admin menekan Approve/Tolak bersamaan
+    await tx.$queryRaw`SELECT id FROM "Tagihan" WHERE id = ${billId} FOR UPDATE`;
+
     const bill = await tx.tagihan.findUnique({
       where: { id: billId },
       include: { kamar: true, penghuni: { select: { id: true, nama: true } } },
     });
     if (!bill) throw new HttpError(404, 'Tagihan tidak ditemukan.');
 
-    // ATURAN 1 & 2: hanya MENUNGGU_VERIFIKASI; LUNAS ditolak (idempotency)
+    // ATURAN 1 & 2: hanya MENUNGGU_VERIFIKASI; LUNAS / DITOLAK ditolak dengan 409 Conflict (idempotency)
     assertCanVerify(bill.status);
 
     const now = new Date();
@@ -55,10 +58,18 @@ export async function verifyPayment(admin, id, body = {}) {
     if (decision === 'SETUJUI') {
       assertTransition(bill.status, BILL_STATUS.LUNAS);
 
-      // ATURAN 3: kapasitas kamar untuk aktivasi sewa baru
-      if (bill.isAktivasiSewa) assertRoomHasCapacity(bill.kamar);
+      // ATURAN 3: cek kuota kapasitas kamar berdasarkan jumlah penghuni aktif di DB (Threshold / Quota Check)
+      if (bill.isAktivasiSewa) {
+        await tx.$queryRaw`SELECT id FROM "Kamar" WHERE id = ${bill.kamarId} FOR UPDATE`;
+        const [freshKamar, activeOccupantCount] = await Promise.all([
+          tx.kamar.findUnique({ where: { id: bill.kamarId } }),
+          tx.user.count({ where: { role: 'PENGHUNI', kamar: { id: bill.kamarId } } }),
+        ]);
+        if (!freshKamar) throw new HttpError(404, 'Kamar terkait tagihan tidak ditemukan.');
+        assertRoomHasCapacity(freshKamar, activeOccupantCount);
+      }
 
-      // Guard atomik: hanya satu request yang berhasil mengubah MENUNGGU_VERIFIKASI -> LUNAS
+      // Guard atomik tambahan: hanya satu request yang berhasil mengubah MENUNGGU_VERIFIKASI -> LUNAS
       const updated = await tx.tagihan.updateMany({
         where: { id: billId, status: BILL_STATUS.MENUNGGU_VERIFIKASI },
         data: { status: BILL_STATUS.LUNAS, verifiedAt: now, catatanAdmin: null },
@@ -73,19 +84,28 @@ export async function verifyPayment(admin, id, body = {}) {
           where: { id: bill.kamarId, terisi: { lt: bill.kamar.kapasitas } },
           data: { terisi: { increment: 1 } },
         });
-        if (occupied.count !== 1) assertRoomHasCapacity({ ...bill.kamar, terisi: bill.kamar.kapasitas });
+        if (occupied.count !== 1) {
+          assertRoomHasCapacity({ ...bill.kamar, terisi: bill.kamar.kapasitas });
+        }
       }
 
-      await tx.transaksiKeuangan.create({
-        data: {
-          deskripsi: `Sewa Kamar ${bill.kamar.nomorKamar} - ${bill.penghuni?.nama ?? 'Penghuni'}`,
-          kategori: 'Sewa Bulanan',
-          nominal: bill.totalNominal,
-          jenis: 'PEMASUKAN',
-          tanggal: now,
-          tagihanId: bill.id,
-        },
+      // Idempotency guard: pastikan tidak ada duplikat pemasukan otomatis untuk tagihan yang sama
+      const existingTx = await tx.transaksiKeuangan.findUnique({
+        where: { tagihanId: bill.id },
+        select: { id: true },
       });
+      if (!existingTx) {
+        await tx.transaksiKeuangan.create({
+          data: {
+            deskripsi: `Sewa Kamar ${bill.kamar.nomorKamar} - ${bill.penghuni?.nama ?? 'Penghuni'} (${bill.bulanLabel})`,
+            kategori: 'Sewa Bulanan',
+            nominal: bill.totalNominal,
+            jenis: 'PEMASUKAN',
+            tanggal: now,
+            tagihanId: bill.id,
+          },
+        });
+      }
 
       await tx.logTagihan.create({
         data: {
@@ -107,7 +127,7 @@ export async function verifyPayment(admin, id, body = {}) {
         data: { status: BILL_STATUS.DITOLAK, catatanAdmin: catatan, verifiedAt: null },
       });
       if (updated.count !== 1) {
-        throw new HttpError(409, 'Status tagihan sudah berubah. Muat ulang data lalu coba lagi.');
+        throw new HttpError(409, 'Status tagihan sudah berubah oleh admin lain. Muat ulang data lalu coba lagi.');
       }
 
       await tx.logTagihan.create({

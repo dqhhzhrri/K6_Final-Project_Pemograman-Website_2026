@@ -174,41 +174,152 @@ export async function createBill(admin, body = {}) {
   }
 
   const kodeInvoice = buildInvoiceCode({ tahun, bulan, nomorKamar: kamar.nomorKamar });
-  const duplicate = await prisma.tagihan.findUnique({ where: { kodeInvoice }, select: { id: true } });
-  if (duplicate) {
-    throw new HttpError(409, `Tagihan ${kodeInvoice} sudah ada untuk periode ini.`);
-  }
 
-  const created = await prisma.tagihan.create({
-    data: {
-      kodeInvoice,
-      bulan,
-      bulanLabel,
-      tahun,
-      jatuhTempo,
-      totalNominal,
-      status: BILL_STATUS.BELUM_BAYAR,
-      buktiBayarUrls: [],
-      isAktivasiSewa: Boolean(body.isAktivasiSewa),
-      kamarId: kamar.id,
-      penghuniId: penghuni?.id ?? null,
-      detailItem: { create: items },
-      log: {
-        create: [
-          {
-            aksi: 'BUAT_TAGIHAN',
-            statusLama: '-',
-            statusBaru: BILL_STATUS.BELUM_BAYAR,
-            keterangan: `Tagihan ${kodeInvoice} dibuat`,
-            actorId: admin.id,
-          },
-        ],
+  const created = await prisma.$transaction(async (tx) => {
+    // Lock kamar untuk mencegah 2 request bersamaan membuat tagihan ganda di periode yang sama
+    await tx.$queryRaw`SELECT id FROM "Kamar" WHERE id = ${kamar.id} FOR UPDATE`;
+
+    const existingPeriod = await tx.tagihan.findFirst({
+      where: { kamarId: kamar.id, bulan, tahun },
+      select: { id: true, kodeInvoice: true },
+    });
+    if (existingPeriod) {
+      throw new HttpError(
+        409,
+        `Tagihan untuk Kamar ${kamar.nomorKamar} periode ${bulanLabel} sudah ada (${existingPeriod.kodeInvoice}).`
+      );
+    }
+
+    const duplicate = await tx.tagihan.findUnique({ where: { kodeInvoice }, select: { id: true } });
+    if (duplicate) {
+      throw new HttpError(409, `Tagihan ${kodeInvoice} sudah ada untuk periode ini.`);
+    }
+
+    return tx.tagihan.create({
+      data: {
+        kodeInvoice,
+        bulan,
+        bulanLabel,
+        tahun,
+        jatuhTempo,
+        totalNominal,
+        status: BILL_STATUS.BELUM_BAYAR,
+        buktiBayarUrls: [],
+        isAktivasiSewa: Boolean(body.isAktivasiSewa),
+        kamarId: kamar.id,
+        penghuniId: penghuni?.id ?? null,
+        detailItem: { create: items },
+        log: {
+          create: [
+            {
+              aksi: 'BUAT_TAGIHAN',
+              statusLama: '-',
+              statusBaru: BILL_STATUS.BELUM_BAYAR,
+              keterangan: `Tagihan ${kodeInvoice} dibuat`,
+              actorId: admin.id,
+            },
+          ],
+        },
       },
-    },
-    include: billDetailInclude,
-  });
+      include: billDetailInclude,
+    });
+  }, TX_OPTIONS);
 
   return serializeBill(created);
+}
+
+/**
+ * POST /api/tagihan/generate-bulanan
+ * Membuat tagihan sewa bulanan secara otomatis untuk seluruh kamar terisi pada periode (bulan, tahun).
+ * Idempotent: kamar yang sudah memiliki tagihan di periode tersebut otomatis dilewati (tidak duplikat).
+ */
+export async function generateMonthlyBills(admin, body = {}) {
+  const now = new Date();
+  const bulan = body.bulan !== undefined ? parseMonth(body.bulan) : now.getMonth() + 1;
+  const tahun = body.tahun !== undefined ? parseYear(body.tahun) : now.getFullYear();
+  const bulanLabel = buildPeriodLabel(bulan, tahun);
+
+  const occupiedRooms = await prisma.kamar.findMany({
+    where: {
+      OR: [{ penghuniId: { not: null } }, { terisi: { gt: 0 } }],
+    },
+    orderBy: { nomorKamar: 'asc' },
+    include: {
+      penghuni: { select: { id: true, nama: true, tanggalJatuhTempo: true } },
+    },
+  });
+
+  if (occupiedRooms.length === 0) {
+    throw new HttpError(400, 'Belum ada kamar terisi untuk dibuatkan tagihan bulanan.');
+  }
+
+  const created = [];
+  const skipped = [];
+
+  await prisma.$transaction(async (tx) => {
+    for (const kamar of occupiedRooms) {
+      await tx.$queryRaw`SELECT id FROM "Kamar" WHERE id = ${kamar.id} FOR UPDATE`;
+
+      const existingPeriod = await tx.tagihan.findFirst({
+        where: { kamarId: kamar.id, bulan, tahun },
+        select: { id: true, kodeInvoice: true },
+      });
+      if (existingPeriod) {
+        skipped.push({
+          nomorKamar: kamar.nomorKamar,
+          alasan: `Tagihan ${existingPeriod.kodeInvoice} sudah ada`,
+        });
+        continue;
+      }
+
+      const kodeInvoice = buildInvoiceCode({ tahun, bulan, nomorKamar: kamar.nomorKamar });
+      const dueDay = Math.min(28, Math.max(1, kamar.penghuni?.tanggalJatuhTempo ?? 5));
+      const jatuhTempo = new Date(tahun, bulan - 1, dueDay);
+      const items = [
+        { keterangan: `Sewa Kamar ${kamar.nomorKamar} (${bulanLabel})`, jumlah: kamar.hargaDasar },
+      ];
+      const totalNominal = calculateTotalNominal(items);
+
+      const bill = await tx.tagihan.create({
+        data: {
+          kodeInvoice,
+          bulan,
+          bulanLabel,
+          tahun,
+          jatuhTempo,
+          totalNominal,
+          status: BILL_STATUS.BELUM_BAYAR,
+          buktiBayarUrls: [],
+          isAktivasiSewa: false,
+          kamarId: kamar.id,
+          penghuniId: kamar.penghuni?.id ?? null,
+          detailItem: { create: items },
+          log: {
+            create: [
+              {
+                aksi: 'BUAT_TAGIHAN',
+                statusLama: '-',
+                statusBaru: BILL_STATUS.BELUM_BAYAR,
+                keterangan: `Tagihan bulanan otomatis ${kodeInvoice} dibuat`,
+                actorId: admin.id,
+              },
+            ],
+          },
+        },
+        include: billDetailInclude,
+      });
+
+      created.push(serializeBill(bill));
+    }
+  }, TX_OPTIONS);
+
+  return {
+    periode: { bulan, tahun, bulanLabel },
+    createdCount: created.length,
+    skippedCount: skipped.length,
+    created,
+    skipped,
+  };
 }
 
 /** PUT /api/tagihan/:id — hanya saat BELUM_BAYAR. Rincian diganti total & nominal dihitung ulang. */

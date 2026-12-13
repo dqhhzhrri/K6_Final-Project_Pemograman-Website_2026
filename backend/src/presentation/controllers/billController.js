@@ -1,6 +1,7 @@
 import {
   createBill,
   deleteBill,
+  generateMonthlyBills,
   getBill,
   listBills,
   updateBill,
@@ -21,6 +22,18 @@ export const getBillDetail = asyncHandler(async (req, res) => {
 export const postBill = asyncHandler(async (req, res) => {
   const data = await createBill(req.user, req.body || {});
   return sendSuccess(res, { statusCode: 201, message: 'Tagihan berhasil dibuat.', data });
+});
+
+export const postGenerateMonthlyBills = asyncHandler(async (req, res) => {
+  const data = await generateMonthlyBills(req.user, req.body || {});
+  return sendSuccess(res, {
+    statusCode: 201,
+    message:
+      data.createdCount > 0
+        ? `${data.createdCount} tagihan bulanan berhasil dibuat (${data.skippedCount} dilewati karena sudah ada).`
+        : `Seluruh kamar terisi sudah memiliki tagihan untuk periode ${data.periode.bulanLabel}.`,
+    data,
+  });
 });
 
 export const putBill = asyncHandler(async (req, res) => {

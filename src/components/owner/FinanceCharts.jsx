@@ -115,7 +115,7 @@ export default function FinanceCharts({ data }) {
           <ResponsiveContainer width="100%" height="100%">
             <LineChart
               data={chartData}
-              margin={{ top: 8, right: 14, left: -16, bottom: 8 }}
+              margin={{ top: 8, right: 28, left: -16, bottom: 8 }}
             >
               <CartesianGrid stroke="#E2E0D8" vertical={false} />
               <XAxis

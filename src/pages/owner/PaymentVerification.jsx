@@ -8,10 +8,14 @@ import {
 } from '@remixicon/react';
 import SummaryCard from '../../components/owner/SummaryCard';
 import VerificationCard, { ReceiptPreview } from '../../components/owner/VerificationCard';
+import PaginationBar from '../../components/common/PaginationBar';
 import Button from '../../components/common/Button';
 import {
   BILL_STATUS,
+  fetchBillsPage,
+  fetchPaymentMethodsCatalog,
   getBills,
+  getPaymentMethodsCatalog,
   getProofImageUrl,
   verifyPayment,
 } from '../../services/paymentService';
@@ -20,18 +24,20 @@ import { syncDataForRole } from '../../services/syncService';
 import useKostkuData from '../../hooks/useKostkuData';
 
 const STATUS_OPTIONS = [
-  { value: '', label: 'Status' },
+  { value: '', label: 'Semua Status' },
   { value: 'menunggu', label: 'Menunggu' },
   { value: 'terverifikasi', label: 'Terverifikasi' },
   { value: 'ditolak', label: 'Ditolak' },
+  { value: 'belum_bayar', label: 'Belum Bayar' },
 ];
 
-const METHOD_OPTIONS = [
-  { value: '', label: 'Metode' },
-  { value: 'transfer', label: 'Transfer' },
-  { value: 'qris', label: 'QRIS' },
-  { value: 'ewallet', label: 'E-Wallet' },
-  { value: 'cash', label: 'Tunai' },
+const SORT_OPTIONS = [
+  { value: 'createdAt:desc', label: 'Urut: Terbaru' },
+  { value: 'createdAt:asc', label: 'Urut: Terlama' },
+  { value: 'totalNominal:desc', label: 'Nominal: Tertinggi' },
+  { value: 'totalNominal:asc', label: 'Nominal: Terendah' },
+  { value: 'jatuhTempo:asc', label: 'Jatuh Tempo: Terdekat' },
+  { value: 'nomorKamar:asc', label: 'Nomor Kamar: A–Z' },
 ];
 
 function formatTotal(amount) {
@@ -39,7 +45,7 @@ function formatTotal(amount) {
 }
 
 function formatSubmittedAt(value) {
-  if (!value) return 'Tanggal tidak tersedia';
+  if (!value) return 'Belum diunggah';
   return new Intl.DateTimeFormat('id-ID', {
     day: '2-digit',
     month: 'long',
@@ -50,36 +56,38 @@ function formatSubmittedAt(value) {
 }
 
 function getMethodLabel(method) {
-  return {
-    transfer: 'Transfer',
-    qris: 'QRIS',
-    ewallet: 'E-Wallet',
-    cash: 'Tunai',
-  }[method] || 'Belum dipilih';
+  return (
+    {
+      transfer: 'Transfer',
+      qris: 'QRIS',
+      ewallet: 'E-Wallet',
+      cash: 'Tunai',
+    }[method] || 'Belum dipilih'
+  );
 }
 
 function toVerificationItem(bill, tenants) {
-  const tenant = tenants.find((item) => item.id === bill.tenantId);
-  if (!tenant) return null;
-  const status = {
-    [BILL_STATUS.PENDING]: 'menunggu',
-    [BILL_STATUS.PAID]: 'terverifikasi',
-    [BILL_STATUS.REJECTED]: 'ditolak',
-  }[bill.status];
-  if (!status) return null;
+  const tenant = tenants.find((item) => String(item.id) === String(bill.tenantId));
+  const status =
+    {
+      [BILL_STATUS.PENDING]: 'menunggu',
+      [BILL_STATUS.PAID]: 'terverifikasi',
+      [BILL_STATUS.REJECTED]: 'ditolak',
+      [BILL_STATUS.UNPAID]: 'belum_bayar',
+    }[bill.status] || 'belum_bayar';
 
   return {
     ...bill,
-    name: tenant.name,
-    room: `Kamar ${bill.room || tenant.roomCode || '-'}`,
+    name: tenant?.name || bill.tenantName || 'Penghuni',
+    room: `Kamar ${bill.room || tenant?.roomCode || '-'}`,
     submittedAt: formatSubmittedAt(bill.paidAt),
     method: getMethodLabel(bill.method),
     status,
-    avatar: tenant.avatar,
+    avatar: tenant?.avatar || bill.tenantAvatar,
     receipt: bill.receipt || {
       date: formatSubmittedAt(bill.paidAt),
-      reference: bill.id,
-      source: tenant.name,
+      reference: bill.kodeInvoice || String(bill.id),
+      source: tenant?.name || bill.tenantName || 'Penghuni',
       txType: 'Pembayaran sewa',
       targetBank: 'KostKu',
     },
@@ -91,27 +99,98 @@ export default function PaymentVerification() {
   useKostkuData();
   const location = useLocation();
   const tenants = getTenants();
-  const items = getBills()
-    .map((bill) => toVerificationItem(bill, tenants))
-    .filter(Boolean);
+  const allBills = getBills().map((bill) => toVerificationItem(bill, tenants));
+
+  // Query state terhubung ke server-side search, filter, sort, & pagination GET /api/tagihan
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [methodFilter, setMethodFilter] = useState('');
+  const [sortOption, setSortOption] = useState('createdAt:desc');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(6);
+
+  const [methodCatalog, setMethodCatalog] = useState(() => getPaymentMethodsCatalog());
+
   const [previewBillId, setPreviewBillId] = useState(null);
   const [dismissedFocusKey, setDismissedFocusKey] = useState(null);
   const [zoomLevel, setZoomLevel] = useState(1.25);
   const [rejectTarget, setRejectTarget] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
   const [error, setError] = useState('');
+  const [busyBillId, setBusyBillId] = useState(null);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  const requestKey = `${page}|${limit}|${debouncedQuery}|${statusFilter}|${methodFilter}|${sortOption}|${reloadTick}`;
+  const [pageResult, setPageResult] = useState({
+    key: '',
+    items: [],
+    meta: { page: 1, limit: 6, total: 0, totalPages: 1 },
+  });
+  const loadingPage = pageResult.key !== requestKey;
+  const pagedItems = pageResult.items;
+  const meta = pageResult.meta;
+
+  // Ambil opsi dropdown metode pembayaran dari endpoint backend GET /api/payment-methods
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchPaymentMethodsCatalog(controller.signal)
+      .then((data) => {
+        if (Array.isArray(data?.methods)) setMethodCatalog(data.methods);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  // Debounce input pencarian agar tidak spam server per tombol
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(query.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  // Fetch halaman aktif langsung dari GET /api/tagihan (search, filter, sort, pagination)
+  useEffect(() => {
+    const controller = new AbortController();
+    const [sortBy, order] = sortOption.split(':');
+
+    fetchBillsPage(
+      {
+        page,
+        limit,
+        search: debouncedQuery,
+        status: statusFilter,
+        metode: methodFilter,
+        sortBy,
+        order,
+      },
+      controller.signal
+    )
+      .then((res) => {
+        setPageResult({ key: requestKey, items: res.items, meta: res.meta });
+        setError('');
+      })
+      .catch((err) => {
+        if (err?.name === 'AbortError') return;
+        setPageResult((prev) => ({ ...prev, key: requestKey }));
+        setError(err?.message || 'Gagal memuat daftar tagihan dari server.');
+      });
+
+    return () => controller.abort();
+  }, [requestKey, page, limit, debouncedQuery, statusFilter, methodFilter, sortOption]);
+
+  const items = pagedItems.map((bill) => toVerificationItem(bill, tenants));
 
   const routeFocusBillId =
-    location.state?.focusBillId &&
-    location.state?.focusAt !== dismissedFocusKey
+    location.state?.focusBillId && location.state?.focusAt !== dismissedFocusKey
       ? location.state.focusBillId
       : null;
 
   const previewItem =
-    items.find((item) => item.id === (previewBillId ?? routeFocusBillId)) || null;
+    items.find((item) => String(item.id) === String(previewBillId ?? routeFocusBillId)) ||
+    allBills.find((item) => String(item.id) === String(previewBillId ?? routeFocusBillId)) ||
+    null;
 
   function openPreviewModal(selected) {
     setPreviewBillId(selected.id);
@@ -160,17 +239,18 @@ export default function PaymentVerification() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [previewItem, rejectTarget, location.state?.focusAt]);
 
-  const pendingItems = items.filter((item) => item.status === 'menunggu');
+  // Ringkasan KPI tetap menghitung seluruh tagihan lintas halaman
+  const pendingItems = allBills.filter((item) => item.status === 'menunggu');
   const pendingCount = pendingItems.length;
   const pendingTotal = pendingItems.reduce((sum, item) => sum + item.amount, 0);
   const date = new Date();
   const currentMonth = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-  const approvedItems = items.filter(
+  const approvedItems = allBills.filter(
     (item) =>
       item.status === 'terverifikasi' &&
       (item.verifiedAt || item.paidAt || '').startsWith(currentMonth)
   );
-  const rejectedItems = items.filter(
+  const rejectedItems = allBills.filter(
     (item) =>
       item.status === 'ditolak' &&
       (item.verifiedAt || item.paidAt || '').startsWith(currentMonth)
@@ -180,55 +260,63 @@ export default function PaymentVerification() {
   const rejectedCount = rejectedItems.length;
   const rejectedTotal = rejectedItems.reduce((sum, item) => sum + item.amount, 0);
 
-  const filteredItems = items.filter((item) => {
-    if (statusFilter && item.status !== statusFilter) return false;
-    if (methodFilter && item.method !== getMethodLabel(methodFilter)) return false;
-
-    if (query.trim()) {
-      const q = query.trim().toLowerCase();
-      const match =
-        item.name.toLowerCase().includes(q) ||
-        item.room.toLowerCase().includes(q) ||
-        item.method.toLowerCase().includes(q) ||
-        item.receipt.reference.toLowerCase().includes(q);
-      if (!match) return false;
-    }
-
-    return true;
-  });
-
   async function handleApprove(target) {
+    if (busyBillId !== null) return;
+    setBusyBillId(target.id);
+    setError('');
     try {
       await verifyPayment(target.id, { approved: true });
       await syncDataForRole('owner').catch(() => {});
-      setError('');
+      setReloadTick((t) => t + 1);
       closePreviewModal();
     } catch (err) {
       setError(err.message || 'Gagal memverifikasi pembayaran.');
+      await syncDataForRole('owner').catch(() => {});
+      setReloadTick((t) => t + 1);
+    } finally {
+      setBusyBillId(null);
     }
   }
 
   function openRejectModal(target) {
+    if (busyBillId !== null) return;
     setRejectTarget(target);
     setRejectReason('');
   }
 
   async function handleConfirmReject(e) {
     e.preventDefault();
-    if (!rejectTarget) return;
+    if (!rejectTarget || busyBillId !== null) return;
 
     const note = rejectReason.trim() || 'Bukti pembayaran tidak valid';
+    setBusyBillId(rejectTarget.id);
+    setError('');
     try {
       await verifyPayment(rejectTarget.id, { approved: false, note });
       await syncDataForRole('owner').catch(() => {});
-      setError('');
+      setReloadTick((t) => t + 1);
       closePreviewModal();
       setRejectTarget(null);
       setRejectReason('');
     } catch (err) {
       setError(err.message || 'Gagal menolak pembayaran.');
+      await syncDataForRole('owner').catch(() => {});
+      setReloadTick((t) => t + 1);
+    } finally {
+      setBusyBillId(null);
     }
   }
+
+  const methodOptions =
+    methodCatalog.length > 0
+      ? [{ value: '', label: 'Semua Metode' }, ...methodCatalog.map((m) => ({ value: m.value, label: m.label }))]
+      : [
+          { value: '', label: 'Semua Metode' },
+          { value: 'qris', label: 'QRIS' },
+          { value: 'transfer', label: 'Transfer Bank' },
+          { value: 'ewallet', label: 'E-Wallet' },
+          { value: 'cash', label: 'Tunai' },
+        ];
 
   return (
     <div>
@@ -240,10 +328,13 @@ export default function PaymentVerification() {
             <RiSearchLine size={16} color="#47484C" aria-hidden="true" />
             <input
               type="search"
-              placeholder="Cari transaksi"
+              placeholder="Cari invoice, kamar, nama"
               aria-label="Cari transaksi"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(1);
+              }}
             />
           </label>
 
@@ -251,7 +342,10 @@ export default function PaymentVerification() {
             className="finance-select"
             aria-label="Filter status verifikasi"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
           >
             {STATUS_OPTIONS.map((opt) => (
               <option key={opt.value || 'all-status'} value={opt.value}>
@@ -264,10 +358,29 @@ export default function PaymentVerification() {
             className="finance-select"
             aria-label="Filter metode pembayaran"
             value={methodFilter}
-            onChange={(e) => setMethodFilter(e.target.value)}
+            onChange={(e) => {
+              setMethodFilter(e.target.value);
+              setPage(1);
+            }}
           >
-            {METHOD_OPTIONS.map((opt) => (
+            {methodOptions.map((opt) => (
               <option key={opt.value || 'all-method'} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+
+          <select
+            className="finance-select"
+            aria-label="Urutkan daftar tagihan"
+            value={sortOption}
+            onChange={(e) => {
+              setSortOption(e.target.value);
+              setPage(1);
+            }}
+          >
+            {SORT_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
                 {opt.label}
               </option>
             ))}
@@ -275,7 +388,7 @@ export default function PaymentVerification() {
         </div>
       </div>
 
-      {error && <div className="tenant-form-error" role="alert">{error}</div>}
+      {error && <div className="tenant-form-error mb-4" role="alert">{error}</div>}
 
       <div className="verification-layout">
         <aside className="verification-sidebar" aria-label="Ringkasan Verifikasi">
@@ -296,23 +409,43 @@ export default function PaymentVerification() {
           />
         </aside>
 
-        <section className="verification-grid" aria-label="Daftar Verifikasi Pembayaran">
-          {filteredItems.length === 0 ? (
-            <div className="kost-card verification-empty-card">
-              Tidak ada transaksi verifikasi. Pembayaran penghuni akan muncul di sini setelah bukti dikirim.
-            </div>
-          ) : (
-            filteredItems.map((item) => (
-              <VerificationCard
-                key={item.id}
-                item={item}
-                onApprove={handleApprove}
-                onReject={openRejectModal}
-                onPreviewReceipt={openPreviewModal}
-              />
-            ))
-          )}
-        </section>
+        <div className="min-w-0 flex-1">
+          <section className="verification-grid" aria-label="Daftar Verifikasi Pembayaran">
+            {loadingPage ? (
+              <div className="kost-card verification-empty-card text-center text-stone-600" role="status">
+                Memuat data tagihan dari server...
+              </div>
+            ) : items.length === 0 ? (
+              <div className="kost-card verification-empty-card">
+                Tidak ada tagihan yang sesuai pencarian atau filter.
+              </div>
+            ) : (
+              items.map((item) => (
+                <VerificationCard
+                  key={item.id}
+                  item={item}
+                  busy={busyBillId === item.id}
+                  onApprove={handleApprove}
+                  onReject={openRejectModal}
+                  onPreviewReceipt={openPreviewModal}
+                />
+              ))
+            )}
+          </section>
+
+          <PaginationBar
+            page={meta.page}
+            totalPages={meta.totalPages}
+            total={meta.total}
+            limit={meta.limit}
+            loading={loadingPage}
+            onPageChange={(nextPage) => setPage(nextPage)}
+            onLimitChange={(nextLimit) => {
+              setLimit(nextLimit);
+              setPage(1);
+            }}
+          />
+        </div>
       </div>
 
       {previewItem && (
@@ -392,6 +525,7 @@ export default function PaymentVerification() {
                     <button
                       type="button"
                       className="verify-action-btn reject"
+                      disabled={busyBillId === previewItem.id}
                       onClick={() => openRejectModal(previewItem)}
                     >
                       Tolak
@@ -399,9 +533,10 @@ export default function PaymentVerification() {
                     <button
                       type="button"
                       className="verify-action-btn approve"
+                      disabled={busyBillId === previewItem.id}
                       onClick={() => handleApprove(previewItem)}
                     >
-                      Terima
+                      {busyBillId === previewItem.id ? 'Memproses...' : 'Terima'}
                     </button>
                   </>
                 )}
@@ -454,8 +589,13 @@ export default function PaymentVerification() {
               >
                 Batal
               </Button>
-              <Button type="submit" variant="primary" size="sm">
-                Konfirmasi Tolak
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                disabled={busyBillId === rejectTarget.id}
+              >
+                {busyBillId === rejectTarget.id ? 'Memproses...' : 'Konfirmasi Tolak'}
               </Button>
             </div>
           </form>

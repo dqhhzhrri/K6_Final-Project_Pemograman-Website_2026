@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { RiSearchLine } from '@remixicon/react';
 import ComplaintCard from '../../components/owner/ComplaintCard';
 import ComplaintDetailModal from '../../components/owner/ComplaintDetailModal';
+import PaginationBar from '../../components/common/PaginationBar';
 import {
   formatComplaintTimestamp,
   getComplaintDateParts,
@@ -49,6 +50,8 @@ export default function ManageComplaints() {
   const [query, setQuery] = useState('');
   const [selectedMonth, setSelectedMonth] = useState('');
   const [selectedYear, setSelectedYear] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(6);
   const [selectedId, setSelectedId] = useState(null);
   const [dismissedFocusKey, setDismissedFocusKey] = useState(null);
   const [feedbackMessage, setFeedbackMessage] = useState('');
@@ -81,6 +84,10 @@ export default function ManageComplaints() {
 
     return true;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredComplaints.length / limit));
+  const safePage = Math.min(page, totalPages);
+  const pagedComplaints = filteredComplaints.slice((safePage - 1) * limit, safePage * limit);
 
   const routeFocusId =
     location.state?.focusComplaintId &&
@@ -146,7 +153,10 @@ export default function ManageComplaints() {
               placeholder="Cari nama"
               aria-label="Cari nama penghuni"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPage(1);
+              }}
             />
           </label>
 
@@ -154,7 +164,10 @@ export default function ManageComplaints() {
             className="finance-select"
             aria-label="Filter bulan komplain"
             value={selectedMonth}
-            onChange={(event) => setSelectedMonth(event.target.value)}
+            onChange={(event) => {
+              setSelectedMonth(event.target.value);
+              setPage(1);
+            }}
           >
             {MONTH_OPTIONS.map((opt) => (
               <option key={opt.value || 'all-month'} value={opt.value}>
@@ -167,7 +180,10 @@ export default function ManageComplaints() {
             className="finance-select"
             aria-label="Filter tahun komplain"
             value={selectedYear}
-            onChange={(event) => setSelectedYear(event.target.value)}
+            onChange={(event) => {
+              setSelectedYear(event.target.value);
+              setPage(1);
+            }}
           >
             {yearOptions.map((opt) => (
               <option key={opt.value || 'all-year'} value={opt.value}>
@@ -179,12 +195,12 @@ export default function ManageComplaints() {
       </div>
 
       <section className="complaints-grid" aria-label="Daftar Komplain Penghuni">
-        {filteredComplaints.length === 0 ? (
+        {pagedComplaints.length === 0 ? (
           <div className="kost-card verification-empty-card">
             Tidak ada komplain penghuni yang sesuai filter.
           </div>
         ) : (
-          filteredComplaints.map((item) => (
+          pagedComplaints.map((item) => (
             <ComplaintCard
               key={item.id}
               item={item}
@@ -193,6 +209,18 @@ export default function ManageComplaints() {
           ))
         )}
       </section>
+
+      <PaginationBar
+        page={safePage}
+        totalPages={totalPages}
+        total={filteredComplaints.length}
+        limit={limit}
+        onPageChange={(nextPage) => setPage(nextPage)}
+        onLimitChange={(nextLimit) => {
+          setLimit(nextLimit);
+          setPage(1);
+        }}
+      />
 
       <ComplaintDetailModal
         key={activeComplaint?.id || 'closed'}

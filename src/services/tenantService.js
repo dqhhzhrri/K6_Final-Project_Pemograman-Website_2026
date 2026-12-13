@@ -49,6 +49,9 @@ function mapApiTenant(user) {
     status: user.statusPembayaran || 'Belum Lunas',
     avatar: user.avatarUrl || DEFAULT_AVATAR,
     rentInfo: user.rentInfo || null,
+    durasiSewa: user.rentInfo?.months ?? 1,
+    tanggalJatuhTempo: user.rentInfo?.dueDay ?? 5,
+    sisaHariSewa: user.rentInfo?.daysLeft ?? 0,
   };
 }
 
@@ -134,7 +137,7 @@ async function resolveFacilityIds(facilitiesText) {
   return [...new Set(ids)];
 }
 
-export async function addRoom({ roomNumber, price, facilities = '', note = '' }) {
+export async function addRoom({ roomNumber, price, kapasitas = 1, facilities = '', note = '' }) {
   const id = normalizeRoomCode(roomNumber);
   if (!id) throw new Error('Kode/nomor kamar wajib diisi.');
 
@@ -144,7 +147,7 @@ export async function addRoom({ roomNumber, price, facilities = '', note = '' })
     body: {
       nomorKamar: id,
       hargaDasar: Number(price),
-      kapasitas: 1,
+      kapasitas: Math.max(1, Number(kapasitas) || 1),
       catatan: note.trim(),
       fasilitasIds,
     },
@@ -162,6 +165,7 @@ export async function updateRoom({
   roomId,
   roomNumber,
   price,
+  kapasitas,
   facilities = '',
   note = '',
 }) {
@@ -177,6 +181,7 @@ export async function updateRoom({
     body: {
       nomorKamar: id,
       hargaDasar: Number(price),
+      ...(kapasitas !== undefined ? { kapasitas: Math.max(1, Number(kapasitas) || 1) } : {}),
       catatan: note.trim(),
       fasilitasIds,
     },
@@ -216,6 +221,8 @@ export async function addTenant({
   roomNumber,
   phone,
   ktp,
+  durasiSewa = 1,
+  tanggalJatuhTempo = 5,
   avatarFile,
 }) {
   const cleanName = String(name || '').trim();
@@ -228,17 +235,19 @@ export async function addTenant({
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '.')
     .replace(/^\.+|\.+$/g, '') || 'penghuni';
-  const generatedEmail =
+  const cleanEmail =
     String(email || '').trim().toLowerCase() ||
     `${slug}.${Date.now().toString().slice(-4)}@kostku.id`;
 
   const tenantData = {
     nama: cleanName,
-    email: generatedEmail,
+    email: cleanEmail,
     password: password || 'penghuni123',
     noHp: String(phone || '').trim(),
     noKtp: String(ktp || '').trim() || null,
     nomorKamar: roomCode,
+    durasiSewa: Math.max(1, Number(durasiSewa) || 1),
+    tanggalJatuhTempo: Math.min(28, Math.max(1, Number(tanggalJatuhTempo) || 5)),
     createInitialBill: true,
   };
   const { body, isFormData } = createTenantRequestBody(tenantData, avatarFile);
@@ -257,9 +266,13 @@ export async function addTenant({
 export async function updateTenant({
   tenantId,
   name,
+  email,
+  password,
   roomId,
   phone,
   ktp,
+  durasiSewa,
+  tanggalJatuhTempo,
   avatarFile,
 }) {
   const cleanName = String(name || '').trim();
@@ -267,9 +280,21 @@ export async function updateTenant({
 
   const tenantData = {
     nama: cleanName,
+    ...(email !== undefined && String(email).trim() !== ''
+      ? { email: String(email).trim().toLowerCase() }
+      : {}),
+    ...(password !== undefined && String(password).trim() !== ''
+      ? { password: String(password) }
+      : {}),
     noHp: String(phone || '').trim(),
     noKtp: String(ktp || '').trim() || null,
     kamarId: roomId ? Number(roomId) : null,
+    ...(durasiSewa !== undefined && String(durasiSewa).trim() !== ''
+      ? { durasiSewa: Math.max(1, Number(durasiSewa) || 1) }
+      : {}),
+    ...(tanggalJatuhTempo !== undefined && String(tanggalJatuhTempo).trim() !== ''
+      ? { tanggalJatuhTempo: Math.min(28, Math.max(1, Number(tanggalJatuhTempo) || 5)) }
+      : {}),
   };
   const { body, isFormData } = createTenantRequestBody(tenantData, avatarFile);
 

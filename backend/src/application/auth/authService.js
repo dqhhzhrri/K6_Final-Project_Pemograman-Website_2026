@@ -42,10 +42,15 @@ export function sanitizeUser(user) {
   };
 }
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export async function loginUser({ email, password, role }) {
   const cleanEmail = String(email || '').trim().toLowerCase();
   if (!cleanEmail || !password) {
     throw new HttpError(400, 'Email dan kata sandi wajib diisi.');
+  }
+  if (!EMAIL_REGEX.test(cleanEmail)) {
+    throw new HttpError(400, 'Format email tidak valid.');
   }
 
   const user = await prisma.user.findUnique({
