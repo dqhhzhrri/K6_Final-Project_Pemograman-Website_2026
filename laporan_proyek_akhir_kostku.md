@@ -1,6 +1,6 @@
 # Laporan Proyek Akhir Pemrograman Web (ET234305)
 
-## KostKu / KostPay — Sistem Informasi Manajemen Kos Terintegrasi
+## KostKu! — Sistem Informasi Manajemen Kos Terintegrasi
 
 > **Tagline:** *"Bayar kos jadi gampang, pantau kos jadi tenang."*
 
