@@ -136,14 +136,14 @@ export default function OwnerDashboard() {
             <div className="quick-actions-list">
               <button
                 type="button"
-                className="quick-pill-btn"
+                className="quick-pill-btn quick-pill-btn--equal-width"
                 onClick={() => navigate('/owner/penghuni')}
               >
                 Tambah Penghuni
               </button>
               <button
                 type="button"
-                className="quick-pill-btn"
+                className="quick-pill-btn quick-pill-btn--equal-width"
                 onClick={() => navigate('/owner/kamar')}
               >
                 Tambah Kamar

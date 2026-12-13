@@ -12,7 +12,7 @@ import { canStartPayment, getBillForTenant } from '../../services/paymentService
 import { formatRupiah } from '../../utils/format';
 
 const METHODS = [
-  { id: 'qris', label: 'QRIS', desc: 'Scan QR lewat e-wallet atau m-banking. Terverifikasi otomatis.', Icon: RiQrCodeLine },
+  { id: 'qris', label: 'QRIS', desc: 'Scan QR lewat e-wallet atau m-banking, lalu unggah bukti pembayaran.', Icon: RiQrCodeLine },
   { id: 'transfer', label: 'Transfer Bank', desc: 'Transfer ke rekening pemilik kos.', Icon: RiBankLine },
   { id: 'ewallet', label: 'E-Wallet', desc: 'Bayar via DANA, OVO, atau GoPay.', Icon: RiWalletLine },
   { id: 'cash', label: 'Cash', desc: 'Bayar tunai langsung ke pemilik kos.', Icon: RiCashLine },
@@ -63,10 +63,7 @@ export default function PaymentMethod() {
           </div>
 
           {method === 'qris' && (
-            <PaymentQRIS
-              bill={bill}
-              onPaid={() => navigate('/tenant/dashboard', { replace: true })}
-            />
+            <PaymentQRIS bill={bill} />
           )}
           {method === 'transfer' && <PaymentTransfer amount={bill.amount} />}
           {method === 'ewallet' && <PaymentEWallet amount={bill.amount} />}
@@ -82,7 +79,7 @@ export default function PaymentMethod() {
           )}
 
           <div className="pay-footer">
-            {method && method !== 'qris' && (
+            {method && (
               <Button block onClick={() => navigate(`/tenant/pembayaran/bukti?metode=${method}`)}>
                 Saya Sudah Bayar
               </Button>
