@@ -281,7 +281,48 @@ export async function getMonthlyReport(user, { bulan, tahun, search = '' } = {})
   };
 }
 
-export async function listFinancialTransactions({ bulan, tahun, jenis } = {}) {
+export const TRANSACTION_CATEGORIES = Object.freeze({
+  Pemasukan: [
+    'Sewa Kamar',
+    'Biaya tambahan Penghuni',
+    'Denda & Ganti Rugi',
+    'Uang Jaminan',
+    'Pemasukan Lainnya',
+  ],
+  Pengeluaran: [
+    'Utilitas',
+    'Perawatan & Perbaikan',
+    'Kebersihan & Keamanan',
+    'Perlengkapan & Inventaris',
+    'Pengembalian Deposit',
+    'Pengeluaran Lainnya',
+  ],
+});
+
+const TX_SORT_BUILDERS = {
+  tanggal: (dir) => [{ tanggal: dir }, { id: 'desc' }],
+  nominal: (dir) => [{ nominal: dir }, { id: 'desc' }],
+  kategori: (dir) => [{ kategori: dir }, { id: 'desc' }],
+  createdAt: (dir) => [{ createdAt: dir }, { id: 'desc' }],
+};
+
+export function getTransactionCategories() {
+  return TRANSACTION_CATEGORIES;
+}
+
+export async function listFinancialTransactions(query = {}) {
+  const {
+    bulan,
+    tahun,
+    jenis,
+    sumber,
+    search = '',
+    sortBy = 'tanggal',
+    order = 'desc',
+    page,
+    limit,
+  } = query;
+
   const where = {};
   if (tahun) {
     const y = Number(tahun);
@@ -298,11 +339,54 @@ export async function listFinancialTransactions({ bulan, tahun, jenis } = {}) {
       where.jenis = upper;
     }
   }
+  if (sumber) {
+    const src = String(sumber).trim().toLowerCase();
+    if (src === 'otomatis') where.tagihanId = { not: null };
+    else if (src === 'manual') where.tagihanId = null;
+  }
+  const q = String(search || '').trim();
+  if (q) {
+    where.OR = [
+      { deskripsi: { contains: q, mode: 'insensitive' } },
+      { kategori: { contains: q, mode: 'insensitive' } },
+    ];
+  }
 
-  return prisma.transaksiKeuangan.findMany({
-    where,
-    orderBy: { tanggal: 'desc' },
-  });
+  const sortKey = Object.hasOwn(TX_SORT_BUILDERS, String(sortBy)) ? String(sortBy) : 'tanggal';
+  const dir = String(order).toLowerCase() === 'asc' ? 'asc' : 'desc';
+  const orderBy = TX_SORT_BUILDERS[sortKey](dir);
+
+  const hasPaging = page !== undefined || limit !== undefined;
+  const parsedPage = Math.max(1, parseInt(page, 10) || 1);
+  const parsedLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
+
+  if (!hasPaging) {
+    const items = await prisma.transaksiKeuangan.findMany({ where, orderBy });
+    return {
+      items,
+      meta: { page: 1, limit: items.length || 10, total: items.length, totalPages: 1 },
+    };
+  }
+
+  const [total, items] = await Promise.all([
+    prisma.transaksiKeuangan.count({ where }),
+    prisma.transaksiKeuangan.findMany({
+      where,
+      orderBy,
+      skip: (parsedPage - 1) * parsedLimit,
+      take: parsedLimit,
+    }),
+  ]);
+
+  return {
+    items,
+    meta: {
+      page: parsedPage,
+      limit: parsedLimit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / parsedLimit)),
+    },
+  };
 }
 
 export async function createFinancialTransaction({ deskripsi, kategori, nominal, jenis, tanggal }) {

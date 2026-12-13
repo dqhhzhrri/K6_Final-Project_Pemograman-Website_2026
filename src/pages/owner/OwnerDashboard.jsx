@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { RiArrowLeftSLine, RiArrowRightSLine } from '@remixicon/react';
+import { RiArrowLeftSLine, RiArrowRightSLine, RiRefreshLine } from '@remixicon/react';
 import SummaryCard from '../../components/owner/SummaryCard';
 import DashboardDetailModal from '../../components/owner/DashboardDetailModal';
 import {
@@ -12,7 +12,11 @@ import {
 } from '../../services/tenantService';
 import { syncDataForRole } from '../../services/syncService';
 import { getComplaints } from '../../services/complaintService';
-import { getMonthlyFinancialSummary, getOverdueBillSummary } from '../../services/financeService';
+import {
+  fetchDashboardSummary,
+  getMonthlyFinancialSummary,
+  getOverdueBillSummary,
+} from '../../services/financeService';
 import useKostkuData from '../../hooks/useKostkuData';
 
 function formatRupiah(amount) {
@@ -36,6 +40,9 @@ export default function OwnerDashboard() {
   const [selection, setSelection] = useState(null);
   const [actionMessage, setActionMessage] = useState('');
   const [bannerClosed, setBannerClosed] = useState(false);
+  const [summary, setSummary] = useState(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState(() => new Date());
+  const [refreshing, setRefreshing] = useState(false);
 
   const rooms = getRooms();
   const tenants = getTenants();
@@ -44,12 +51,49 @@ export default function OwnerDashboard() {
   const monthlyFinance = getMonthlyFinancialSummary(now);
   const overdueSummary = getOverdueBillSummary(now);
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(new Date());
-    }, 30000);
-    return () => clearInterval(timer);
+  const refreshLiveDashboard = useCallback(async (signal) => {
+    setRefreshing(true);
+    try {
+      const [summaryData] = await Promise.all([
+        fetchDashboardSummary({}, signal),
+        syncDataForRole('owner', signal),
+      ]);
+      if (summaryData) setSummary(summaryData);
+      setLastSyncedAt(new Date());
+    } catch {
+      // Abaikan gagal polling jaringan sementara
+    } finally {
+      setRefreshing(false);
+    }
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchDashboardSummary({}, controller.signal)
+      .then((data) => {
+        if (data) setSummary(data);
+        setLastSyncedAt(new Date());
+      })
+      .catch(() => {});
+
+    // Auto-refresh otomatis setiap 15 detik + saat tab browser kembali aktif
+    const pollTimer = setInterval(() => {
+      setNow(new Date());
+      refreshLiveDashboard();
+    }, 15000);
+
+    function handleFocus() {
+      setNow(new Date());
+      refreshLiveDashboard();
+    }
+
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      controller.abort();
+      clearInterval(pollTimer);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [refreshLiveDashboard]);
 
   const roomsScrollRef = useRef(null);
   const tenantsScrollRef = useRef(null);
@@ -191,9 +235,78 @@ export default function OwnerDashboard() {
           />
           <SummaryCard
             title="Komplain"
-            value={`${openComplaints.length} Komplain`}
+            value={`${summary?.komplainMenunggu ?? openComplaints.length} Komplain`}
             subtitle={`${complaints.length - openComplaints.length} selesai`}
           />
+        </div>
+      </section>
+
+      {/* Ringkasan Monitoring Status Tagihan lintas Pagination (dari GET /api/dashboard/summary) */}
+      <section className="mt-6" aria-label="Monitoring Status Tagihan">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="section-heading m-0">Monitoring Status Tagihan</h2>
+          <div className="flex items-center gap-2 text-xs text-stone-500">
+            <span>
+              Diperbarui otomatis:{' '}
+              {lastSyncedAt.toLocaleTimeString('id-ID', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+              })}
+            </span>
+            <button
+              type="button"
+              onClick={() => refreshLiveDashboard()}
+              disabled={refreshing}
+              className="inline-flex items-center gap-1 rounded-full border border-stone-300 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 hover:bg-stone-800 hover:text-white disabled:opacity-50"
+            >
+              <RiRefreshLine size={13} />
+              {refreshing ? 'Menyegarkan...' : 'Segarkan'}
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[
+            {
+              key: 'BELUM_BAYAR',
+              label: 'Belum Bayar',
+              badge: 'bg-stone-200 text-stone-800',
+            },
+            {
+              key: 'MENUNGGU_VERIFIKASI',
+              label: 'Menunggu Verifikasi',
+              badge: 'bg-amber-100 text-amber-900',
+            },
+            {
+              key: 'DITOLAK',
+              label: 'Ditolak',
+              badge: 'bg-red-100 text-red-900',
+            },
+            {
+              key: 'LUNAS',
+              label: 'Lunas',
+              badge: 'bg-emerald-100 text-emerald-900',
+            },
+          ].map(({ key, label, badge }) => {
+            const stat = summary?.tagihanPerStatus?.[key] || { jumlah: 0, nominal: 0 };
+            return (
+              <div
+                key={key}
+                className="kost-card flex flex-col justify-between gap-2 p-4"
+              >
+                <span className={`w-fit rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge}`}>
+                  {label}
+                </span>
+                <div className="text-2xl font-bold text-stone-900">
+                  {stat.jumlah} Tagihan
+                </div>
+                <div className="text-xs font-medium text-stone-500">
+                  {formatRupiah(stat.nominal)}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </section>
 
@@ -308,6 +421,11 @@ export default function OwnerDashboard() {
                   <hr className="tenant-divider" />
                   <div className="tenant-info">
                     <div className="tenant-name">{tenant.name}</div>
+                    {tenant.email && (
+                      <div className="tenant-meta truncate" title={tenant.email}>
+                        {tenant.email}
+                      </div>
+                    )}
                     <div className="tenant-meta">{tenant.room}</div>
                     <div className="tenant-meta">{tenant.phone}</div>
                     {tenant.ktp && (

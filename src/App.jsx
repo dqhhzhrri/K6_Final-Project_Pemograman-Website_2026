@@ -6,6 +6,7 @@ import Login from './pages/auth/Login';
 import OwnerDashboard from './pages/owner/OwnerDashboard';
 import MonthlyReport from './pages/owner/MonthlyReport';
 import PaymentVerification from './pages/owner/PaymentVerification';
+import VerificationDetail from './pages/owner/VerificationDetail';
 import ManageTenants from './pages/owner/ManageTenants';
 import ManageRooms from './pages/owner/ManageRooms';
 import ManageBills from './pages/owner/ManageBills';
@@ -51,6 +52,7 @@ function App() {
             <Route path="dashboard" element={<TenantDashboard />} />
             <Route path="pembayaran" element={<PaymentMethod />} />
             <Route path="tagihan" element={<BillDetail />} />
+            <Route path="tagihan/:id" element={<BillDetail />} />
             <Route path="riwayat" element={<PaymentHistory />} />
             <Route path="komplain" element={<Complaint />} />
             <Route path="pembayaran/bukti" element={<UploadProof />} />
@@ -63,6 +65,7 @@ function App() {
             <Route path="dashboard" element={<OwnerDashboard />} />
             <Route path="keuangan" element={<MonthlyReport />} />
             <Route path="verifikasi" element={<PaymentVerification />} />
+            <Route path="verifikasi/:id" element={<VerificationDetail />} />
             <Route path="komplain" element={<ManageComplaints />} />
             <Route path="penghuni" element={<ManageTenants />} />
             <Route path="kamar" element={<ManageRooms />} />

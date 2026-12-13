@@ -77,12 +77,24 @@ export default function BillCard({ bill }) {
                   {payLabel === 'Bayar' ? 'Bayar Sekarang' : payLabel}
                 </button>
               )}
+              {isRejected && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    navigate('/tenant/pembayaran');
+                  }}
+                >
+                  Ganti Metode Bayar
+                </button>
+              )}
               <button
                 type="button"
                 role="menuitem"
                 onClick={() => {
                   setMenuOpen(false);
-                  navigate('/tenant/tagihan'); 
+                  navigate(`/tenant/tagihan/${bill.id}`);
                 }}
               >
                 Lihat Detail
