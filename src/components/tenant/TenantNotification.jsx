@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { RiNotification4Line } from '@remixicon/react';
 import useKostkuData from '../../hooks/useKostkuData';
 import { getSession } from '../../services/authService';
+import { BILL_STATUS, getBillForTenant, getReuploadPath } from '../../services/paymentService';
 import { getTenantNotifications } from '../../services/tenantNotificationService';
 
 export default function TenantNotification() {
@@ -11,7 +12,19 @@ export default function TenantNotification() {
   const key = `kostku_read_${id}`;
   const [open, setOpen] = useState(false);
   const [read, setRead] = useState(() => JSON.parse(localStorage.getItem(key) || '[]'));
-  const items = getTenantNotifications(id);
+  const bill = getBillForTenant(id);
+  const serverItems = getTenantNotifications(id);
+  const rejected =
+    bill?.status === BILL_STATUS.REJECTED
+      ? {
+          id: `rejected-${bill.id}-${bill.verifiedAt || bill.note || ''}`,
+          to: getReuploadPath(bill),
+          text: `Pembayaran ${bill.month} ${bill.year} ditolak${bill.note ? `: ${bill.note}` : ''}. Upload ulang bukti pembayaran.`,
+        }
+      : null;
+  const items = rejected
+    ? [rejected, ...serverItems.filter((n) => !/tolak/i.test(n.text || ''))]
+    : serverItems;
   const unread = items.filter((n) => !read.includes(n.id)).length;
 
   function markRead(itemId) {
