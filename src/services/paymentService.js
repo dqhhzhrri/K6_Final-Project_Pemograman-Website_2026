@@ -12,7 +12,6 @@ export const BILL_STATUS = {
 };
 
 export const PAYMENT_METHODS = ['qris', 'transfer', 'cash', 'ewallet'];
-export const MANUAL_PAYMENT_METHODS = ['transfer', 'cash', 'ewallet'];
 
 export const METHOD_LABELS = {
   qris: 'QRIS',
@@ -155,6 +154,13 @@ export function canStartPayment(bill) {
       BILL_STATUS.PENDING_PAYMENT,
     ].includes(bill.status)
   );
+}
+
+export function getReuploadPath(bill) {
+  if (bill?.method && PAYMENT_METHODS.includes(bill.method)) {
+    return `/tenant/pembayaran/bukti?metode=${bill.method}`;
+  }
+  return '/tenant/pembayaran';
 }
 
 export function getBills() {

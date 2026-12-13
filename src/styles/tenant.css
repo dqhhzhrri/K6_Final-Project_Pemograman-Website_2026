@@ -150,6 +150,7 @@
   padding: 0.75rem 0;
   border-top: 1px solid var(--border-subtle);
 }
+.bill-detail-status { margin: 0.5rem 0 0.75rem; }
 .info-row span:first-child { color: var(--text-secondary); }
 .info-row span:last-child { font-weight: 600; text-align: right; }
 
@@ -383,3 +384,18 @@
   color: var(--text-muted);
   cursor: pointer;
 }
+
+/* Banner pembayaran ditolak */
+.reject-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+  padding: 0.9rem 1rem;
+  background: var(--badge-red-bg);
+  color: var(--badge-red-text);
+  border: 2px solid var(--badge-red-text);
+  border-radius: var(--radius-sm);
+}
+.reject-banner-text { flex: 1 1 220px; display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.9rem; }

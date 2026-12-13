@@ -142,6 +142,81 @@ select {
   padding: 2rem 2.5rem 3.5rem;
 }
 
+.session-loading-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background-color: var(--bg-page);
+}
+
+.session-loading-card {
+  width: min(100%, 28rem);
+  padding: 3rem 2rem;
+  text-align: center;
+}
+
+.session-loader {
+  position: relative;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin: 0 auto 1.5rem;
+}
+
+.session-loader-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin: -0.3rem 0 0 -0.3rem;
+  border-radius: 50%;
+  background-color: var(--accent-dark);
+  opacity: 0.18;
+  transform: rotate(var(--dot-angle)) translateY(-1.75rem);
+  animation: session-loader-pulse 1.2s ease-in-out infinite;
+  animation-delay: var(--dot-delay);
+}
+
+.session-loader-dot:nth-child(3n + 1) {
+  opacity: 0.9;
+}
+
+.session-loader-dot:nth-child(3n + 2) {
+  opacity: 0.55;
+}
+
+.session-loading-title {
+  margin-bottom: 0.3rem;
+  color: var(--accent-dark);
+  font-family: var(--font-heading);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.session-loading-message {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+@keyframes session-loader-pulse {
+  0%,
+  100% {
+    filter: brightness(1);
+    transform: rotate(var(--dot-angle)) translateY(-1.75rem) scale(0.78);
+  }
+  50% {
+    filter: brightness(0.55);
+    transform: rotate(var(--dot-angle)) translateY(-1.75rem) scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-loader-dot {
+    animation: none;
+  }
+}
+
 .section-heading {
   font-family: var(--font-heading);
   font-size: 1.35rem;
@@ -263,6 +338,11 @@ select {
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
+}
+
+.quick-pill-btn--equal-width {
+  width: 14.5rem;
+  max-width: 100%;
 }
 
 .quick-pill-btn:hover {
@@ -1215,6 +1295,15 @@ select {
   flex-wrap: wrap;
 }
 
+.photo-upload-actions .quick-pill-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
 .photo-file-input {
   display: none;
 }
@@ -1271,6 +1360,10 @@ select {
   border: 1px solid #B7DFC2;
   font-size: 0.92rem;
   font-weight: 600;
+}
+
+.finance-transaction-success {
+  margin-top: 2rem;
 }
 
 .dashboard-banner-close {
@@ -1446,8 +1539,19 @@ select {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 0.75rem;
   margin-top: 0.5rem;
+}
+
+.detail-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.detail-modal-footer > button:last-child {
+  margin-left: auto;
 }
 
 .detail-delete-btn {
@@ -1464,6 +1568,25 @@ select {
   font-weight: 600;
   cursor: pointer;
   transition: filter 0.15s ease;
+}
+
+.detail-update-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.55rem 1rem;
+  border-radius: 999px;
+  border: 1.5px solid #2563EB;
+  background-color: #DBEAFE;
+  color: #1E40AF;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+
+.detail-update-btn:hover {
+  filter: brightness(0.96);
 }
 
 .detail-delete-btn.solid {

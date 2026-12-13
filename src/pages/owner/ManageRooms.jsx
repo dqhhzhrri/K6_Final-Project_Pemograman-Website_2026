@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { RiArrowLeftLine } from '@remixicon/react';
 import Button from '../../components/common/Button';
 import {
   addRoom,
   getRooms,
   normalizeRoomCode,
+  updateRoom,
 } from '../../services/tenantService';
 import useKostkuData from '../../hooks/useKostkuData';
 
@@ -23,19 +24,31 @@ function formatRupiah(value) {
 
 export default function ManageRooms() {
   useKostkuData();
+  const location = useLocation();
   const navigate = useNavigate();
+  const editingRoom = location.state?.editRoom || null;
   const existingRooms = getRooms();
-  const existingIds = new Set(existingRooms.map((r) => r.id));
+  const existingIds = new Set(
+    existingRooms
+      .filter((room) => String(room.dbId) !== String(editingRoom?.dbId))
+      .map((room) => room.id)
+  );
 
   const suggestedCodes = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
     .split('')
     .filter((letter) => !existingIds.has(letter))
     .slice(0, 3);
 
-  const [roomNumber, setRoomNumber] = useState(suggestedCodes[0] || '');
-  const [price, setPrice] = useState('1500000');
-  const [facilities, setFacilities] = useState(FACILITY_PRESETS[0]);
-  const [note, setNote] = useState('');
+  const [roomNumber, setRoomNumber] = useState(
+    editingRoom?.id || suggestedCodes[0] || ''
+  );
+  const [price, setPrice] = useState(
+    String(editingRoom?.price ?? 1500000)
+  );
+  const [facilities, setFacilities] = useState(
+    editingRoom?.facilities ?? FACILITY_PRESETS[0]
+  );
+  const [note, setNote] = useState(editingRoom?.note || '');
   const [error, setError] = useState('');
 
   const previewCode = normalizeRoomCode(roomNumber);
@@ -65,31 +78,48 @@ export default function ManageRooms() {
       return;
     }
 
-    if (!facilities.trim()) {
+    if (!facilities.split(',').some((facility) => facility.trim())) {
       setError('Fasilitas kamar wajib diisi.');
       return;
     }
 
     try {
-      const created = await addRoom({
-        roomNumber: previewCode,
-        price: numericPrice,
-        facilities,
-        note,
-      });
-
-      navigate('/owner/dashboard', {
-        state: { addedRoomCode: created.id },
-      });
+      if (editingRoom) {
+        const updated = await updateRoom({
+          roomId: editingRoom.dbId,
+          roomNumber: previewCode,
+          price: numericPrice,
+          facilities,
+          note,
+        });
+        navigate('/owner/dashboard', {
+          state: { updatedRoomCode: updated?.id || previewCode },
+        });
+      } else {
+        const created = await addRoom({
+          roomNumber: previewCode,
+          price: numericPrice,
+          facilities,
+          note,
+        });
+        navigate('/owner/dashboard', {
+          state: { addedRoomCode: created.id },
+        });
+      }
     } catch (err) {
-      setError(err.message || 'Gagal menambahkan kamar baru.');
+      setError(
+        err.message ||
+          `Gagal ${editingRoom ? 'memperbarui' : 'menambahkan'} kamar.`
+      );
     }
   }
 
   return (
     <div>
       <div className="tenant-form-header">
-        <h1 className="page-title">Tambah Kamar</h1>
+        <h1 className="page-title">
+          {editingRoom ? 'Update Data Kamar' : 'Tambah Kamar'}
+        </h1>
         <Button
           variant="outline"
           size="sm"
@@ -200,7 +230,7 @@ export default function ManageRooms() {
               Batal
             </Button>
             <Button type="submit" variant="primary">
-              Simpan Kamar
+              {editingRoom ? 'Simpan Perubahan' : 'Simpan Kamar'}
             </Button>
           </div>
         </form>

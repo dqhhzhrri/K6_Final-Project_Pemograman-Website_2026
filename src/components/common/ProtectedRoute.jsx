@@ -73,17 +73,22 @@ export default function ProtectedRoute({ role }) {
 
   if (guardState.status === 'checking') {
     return (
-      <main className="owner-container">
-        <section
-          className="kost-card"
-          style={{
-            maxWidth: '28rem',
-            margin: '4rem auto',
-            padding: '2.5rem',
-            textAlign: 'center',
-          }}
-        >
-          <p style={{ margin: 0 }}>Memverifikasi sesi akses...</p>
+      <main className="session-loading-screen">
+        <section className="kost-card session-loading-card" role="status" aria-live="polite">
+          <div className="session-loader" aria-hidden="true">
+            {Array.from({ length: 12 }, (_, index) => (
+              <span
+                key={index}
+                className="session-loader-dot"
+                style={{
+                  '--dot-angle': `${index * 30}deg`,
+                  '--dot-delay': `${index * -0.1}s`,
+                }}
+              />
+            ))}
+          </div>
+          <p className="session-loading-title">KostKu</p>
+          <p className="session-loading-message">Memverifikasi sesi akses...</p>
         </section>
       </main>
     );
