@@ -1,1 +1,0 @@
-lakukan pengecekan dan bandingkan, apakah seluruh program yg ada disini beserta fiturnya sudah memnuhi brief yg ada pada file `brief.md` !
