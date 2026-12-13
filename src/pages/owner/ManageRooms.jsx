@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RiArrowLeftLine } from '@remixicon/react';
 import Button from '../../components/common/Button';
@@ -24,7 +24,7 @@ function formatRupiah(value) {
 export default function ManageRooms() {
   useKostkuData();
   const navigate = useNavigate();
-  const existingRooms = getRooms();
+  const [existingRooms, setExistingRooms] = useState([]);
   const existingIds = new Set(existingRooms.map((r) => r.id));
 
   const suggestedCodes = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
@@ -38,9 +38,13 @@ export default function ManageRooms() {
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    getRooms().then(setExistingRooms).catch(() => setExistingRooms([]));
+  }, []);
+
   const previewCode = normalizeRoomCode(roomNumber);
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     setError('');
 
@@ -71,7 +75,7 @@ export default function ManageRooms() {
     }
 
     try {
-      const created = addRoom({
+      const created = await addRoom({
         roomNumber: previewCode,
         price: numericPrice,
         facilities,

@@ -9,7 +9,8 @@ import { asyncHandler, sendSuccess } from '../utils/response.js';
 
 export const getRooms = asyncHandler(async (req, res) => {
   const data = await listRooms(req.user, req.query);
-  return sendSuccess(res, { message: 'Daftar kamar berhasil diambil.', data });
+  const { data: rooms, ...meta } = data;
+  return sendSuccess(res, { message: 'Daftar kamar berhasil diambil.', data: rooms, meta });
 });
 
 export const getRoom = asyncHandler(async (req, res) => {

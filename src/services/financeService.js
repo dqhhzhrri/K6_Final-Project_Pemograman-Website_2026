@@ -1,88 +1,19 @@
-import { BILL_STATUS, getBills } from './paymentService.js';
-import { getTenants } from './tenantService.js';
-import { emitDataChange } from './dataChangeService.js';
+﻿import { apiDelete, apiGet, apiPost } from './apiClient';
+import { BILL_STATUS, getBills } from './paymentService';
+import { emitDataChange } from './dataChangeService';
 
-const TRANSACTIONS_KEY = 'kostku_transactions';
-
-function createSeedTransactions() {
-  const year = new Date().getFullYear();
-  const currentMonth = new Date().getMonth() + 1;
-  const rows = [];
-
-  for (let m = 1; m <= 12; m += 1) {
-    if (m > currentMonth) break;
-    const mm = String(m).padStart(2, '0');
-
-    if (m < currentMonth) {
-      rows.push({
-        id: `seed-tx-${year}-${mm}-rent`,
-        description: `Rekap Sewa Kamar Bulanan (${mm}/${year})`,
-        category: 'Sewa Bulanan',
-        amount: m % 2 === 0 ? 6900000 : 5700000,
-        status: 'Pemasukan',
-        date: `${year}-${mm}-05`,
-      });
-    } else {
-      rows.push({
-        id: `seed-tx-${year}-${mm}-laundry`,
-        description: 'Tambahan Layanan Laundry & Parkir',
-        category: 'Layanan Tambahan',
-        amount: 350000,
-        status: 'Pemasukan',
-        date: `${year}-${mm}-03`,
-      });
-    }
-
-    rows.push(
-      {
-        id: `seed-tx-${year}-${mm}-listrik`,
-        description: 'Tagihan Listrik PLN & Air PDAM',
-        category: 'Utilitas',
-        amount: 950000,
-        status: 'Pengeluaran',
-        date: `${year}-${mm}-06`,
-      },
-      {
-        id: `seed-tx-${year}-${mm}-wifi`,
-        description: 'Langganan WiFi & Kebersihan Kost',
-        category: 'Operasional',
-        amount: 450000,
-        status: 'Pengeluaran',
-        date: `${year}-${mm}-08`,
-      }
-    );
-  }
-
-  rows.push({
-    id: `seed-tx-${year - 1}-12-rent`,
-    description: 'Rekap Sewa Kamar Akhir Tahun',
-    category: 'Sewa Bulanan',
-    amount: 5400000,
-    status: 'Pemasukan',
-    date: `${year - 1}-12-05`,
-  });
-
-  return rows;
-}
-
-function readTransactions() {
-  try {
-    const data = JSON.parse(localStorage.getItem(TRANSACTIONS_KEY));
-    if (Array.isArray(data)) return data;
-  } catch {
-    // Invalid saved data is replaced with seed transactions.
-  }
-  const seed = createSeedTransactions();
-  localStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(seed));
-  return seed;
-}
-
-export function resetFinanceDemoData() {
-  writeTransactions(createSeedTransactions());
-}
-function writeTransactions(transactions) {
-  localStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(transactions));
-  emitDataChange();
+function toFeTx(transaction) {
+  return {
+    id: String(transaction.id),
+    date: transaction.date || '',
+    dateLabel: transaction.dateLabel || transaction.date || '',
+    month: transaction.month || (transaction.date ? transaction.date.slice(5, 7) : ''),
+    year: transaction.year || (transaction.date ? transaction.date.slice(0, 4) : ''),
+    description: transaction.description || '',
+    category: transaction.category || '',
+    amount: transaction.amount || 0,
+    status: transaction.status || 'Pemasukan',
+  };
 }
 
 function localDateKey(date) {
@@ -92,89 +23,42 @@ function localDateKey(date) {
   return `${year}-${month}-${day}`;
 }
 
-function formatDateLabel(dateString) {
-  return new Intl.DateTimeFormat('id-ID', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date(`${dateString}T00:00:00`));
-}
-
-export function addFinancialTransaction({
+export async function addFinancialTransaction({
   description,
   category,
   amount,
   type,
   date,
 }) {
-  const numericAmount = Number(amount);
-  if (
-    !description.trim() ||
-    !category.trim() ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-    !Number.isFinite(Date.parse(`${date}T00:00:00`)) ||
-    !Number.isFinite(numericAmount) ||
-    numericAmount <= 0
-  ) {
-    throw new Error('Keterangan, kategori, tanggal, dan nominal wajib diisi.');
-  }
-  if (!['Pemasukan', 'Pengeluaran'].includes(type)) {
-    throw new Error('Jenis transaksi tidak valid.');
-  }
-
-  const transaction = {
-    id: `transaction-${Date.now()}`,
-    description: description.trim(),
-    category: category.trim(),
-    amount: numericAmount,
-    status: type,
-    date,
-  };
-  writeTransactions([...readTransactions(), transaction]);
-  return transaction;
+  const created = await apiPost('/api/transaksi', {
+    deskripsi: description,
+    kategori: category,
+    nominal: Number(amount),
+    jenis: type === 'Pemasukan' ? 'PEMASUKAN' : 'PENGELUARAN',
+    tanggal: date,
+  }, { admin: true });
+  emitDataChange();
+  return toFeTx(created);
 }
 
-export function deleteFinancialTransaction(transactionId) {
-  writeTransactions(
-    readTransactions().filter((transaction) => transaction.id !== transactionId)
+export async function deleteFinancialTransaction(transactionId) {
+  const result = await apiDelete(`/api/transaksi/${transactionId}`, { admin: true });
+  emitDataChange();
+  return result;
+}
+
+export async function getFinancialTransactions() {
+  const transactions = (await apiGet('/api/transaksi', { admin: true, params: { limit: 100 } })) || [];
+
+  return transactions.map(toFeTx).sort((a, b) =>
+    String(b.date).localeCompare(String(a.date))
   );
 }
 
-export function getFinancialTransactions() {
-  const tenantsById = new Map(getTenants().map((tenant) => [tenant.id, tenant]));
-  const billTransactions = getBills()
-    .filter((bill) => bill.status === BILL_STATUS.PAID)
-    .map((bill) => {
-      const tenant = tenantsById.get(bill.tenantId);
-      const date = (bill.verifiedAt || bill.paidAt || bill.dueDate).slice(0, 10);
-      return {
-        id: `bill-${bill.id}`,
-        date,
-        dateLabel: formatDateLabel(date),
-        month: date.slice(5, 7),
-        year: date.slice(0, 4),
-        description: `Sewa Kamar ${bill.room} - ${tenant?.name || 'Penghuni'}`,
-        category: 'Sewa Bulanan',
-        amount: bill.amount,
-        status: 'Pemasukan',
-      };
-    });
-
-  const manualTransactions = readTransactions().map((transaction) => ({
-    ...transaction,
-    dateLabel: formatDateLabel(transaction.date),
-    month: transaction.date.slice(5, 7),
-    year: transaction.date.slice(0, 4),
-  }));
-  return [...billTransactions, ...manualTransactions].sort((a, b) =>
-    b.date.localeCompare(a.date)
-  );
-}
-
-export function getMonthlyFinancialSummary(date = new Date()) {
+export async function getMonthlyFinancialSummary(date = new Date()) {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const year = String(date.getFullYear());
-  const transactions = getFinancialTransactions().filter(
+  const transactions = (await getFinancialTransactions()).filter(
     (transaction) => transaction.month === month && transaction.year === year
   );
   const income = transactions
@@ -187,9 +71,9 @@ export function getMonthlyFinancialSummary(date = new Date()) {
   return { income, expenses, profit: income - expenses, transactions };
 }
 
-export function getOverdueBillSummary(date = new Date()) {
+export async function getOverdueBillSummary(date = new Date()) {
   const today = localDateKey(date);
-  const overdueBills = getBills().filter(
+  const overdueBills = (await getBills()).filter(
     (bill) => bill.status !== BILL_STATUS.PAID && bill.dueDate <= today
   );
   return {
@@ -198,7 +82,7 @@ export function getOverdueBillSummary(date = new Date()) {
   };
 }
 
-export function getYearlyFinanceChartData(year = new Date().getFullYear()) {
+export async function getYearlyFinanceChartData(year = new Date().getFullYear()) {
   const monthNames = [
     'Januari',
     'Februari',
@@ -214,20 +98,10 @@ export function getYearlyFinanceChartData(year = new Date().getFullYear()) {
     'Desember',
   ];
   const shortNames = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'Mei',
-    'Jun',
-    'Jul',
-    'Agu',
-    'Sep',
-    'Okt',
-    'Nov',
-    'Des',
+    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
   ];
-  const transactions = getFinancialTransactions().filter(
+  const transactions = (await getFinancialTransactions()).filter(
     (transaction) => transaction.year === String(year)
   );
 

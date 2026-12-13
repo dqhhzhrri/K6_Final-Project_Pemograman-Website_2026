@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { RiSearchLine } from '@remixicon/react';
 import ComplaintCard from '../../components/owner/ComplaintCard';
@@ -52,11 +52,21 @@ export default function ManageComplaints() {
   const [dismissedFocusKey, setDismissedFocusKey] = useState(null);
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const [complaints, setComplaints] = useState([]);
 
-  const tenants = getTenants();
-  const complaints = getComplaints()
-    .map((complaint) => toComplaintCardItem(complaint, tenants))
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  useEffect(() => {
+    Promise.all([getTenants(), getComplaints()])
+      .then(([tenants, complaints]) => {
+        setComplaints(
+          complaints
+            .map((complaint) => toComplaintCardItem(complaint, tenants))
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        );
+      })
+      .catch(() => {
+        setComplaints([]);
+      });
+  }, []);
 
   const yearOptions = [
     { value: '', label: 'Tahun' },
@@ -97,10 +107,10 @@ export default function ManageComplaints() {
     }
   }
 
-  function handleRespond(complaintId, payload) {
+  async function handleRespond(complaintId, payload) {
     try {
       const target = complaints.find((item) => item.id === complaintId);
-      const updated = respondComplaint(complaintId, payload);
+      const updated = await respondComplaint(complaintId, payload);
       setErrorMessage('');
       closeComplaintModal();
       setFeedbackMessage(

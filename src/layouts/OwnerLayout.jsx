@@ -55,8 +55,8 @@ export default function OwnerLayout() {
     navigate('/login', { replace: true });
   }
 
-  function handleResetDemo() {
-    resetAllDemoData();
+  async function handleResetDemo() {
+    await resetAllDemoData();
     setProfileOpen(false);
   }
 

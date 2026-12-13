@@ -1,0 +1,101 @@
+﻿@startuml
+hide circle
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+allowmixing
+
+entity "User" as user {
+  * id : INT
+  --
+  nama : VARCHAR
+  email : VARCHAR <<unique>>
+  password : VARCHAR
+  role : Role
+  ...
+}
+
+entity "Kamar" as kamar {
+  * id : INT
+  --
+  nomorKamar : VARCHAR <<unique>>
+  hargaDasar : INT
+  terisi : INT
+  penghuniId : INT <<nullable FK>>
+  ...
+}
+
+entity "Tagihan" as tagihan {
+  * id : INT
+  --
+  kodeInvoice : VARCHAR <<unique>>
+  bulanLabel : VARCHAR
+  totalNominal : INT
+  status : StatusTagihan
+  kamarId : INT <<FK>>
+  penghuniId : INT <<nullable FK>>
+  ...
+}
+
+entity "DetailTagihan" as detail {
+  * id : INT
+  --
+  keterangan : VARCHAR
+  jumlah : INT
+  tagihanId : INT <<FK>>
+}
+
+entity "LogTagihan" as logtagihan {
+  * id : INT
+  --
+  aksi : VARCHAR
+  statusLama : VARCHAR
+  statusBaru : VARCHAR
+  tagihanId : INT <<FK>>
+  actorId : INT <<nullable FK>>
+  ...
+}
+
+entity "TransaksiKeuangan" as transaksi {
+  * id : INT
+  --
+  deskripsi : VARCHAR
+  nominal : INT
+  jenis : JenisTransaksi
+  tagihanId : INT <<nullable FK>>
+  ...
+}
+
+entity "Komplain" as komplain {
+  * id : INT
+  --
+  penghuniId : INT <<FK>>
+  deskripsi : VARCHAR
+  status : StatusKomplain
+  tanggapan : VARCHAR
+  ...
+}
+
+entity "Fasilitas" as fasilitas {
+  * id : INT
+  --
+  namaFasilitas : VARCHAR <<unique>>
+  biayaTambahan : INT
+}
+
+entity "KamarFasilitas" as kamar_fasilitas {
+  * kamarId : INT <<FK>>
+  * fasilitasId : INT <<FK>>
+}
+
+user ||--o| kamar : memiliki/berada di
+user ||--o{ tagihan : diberikan
+user ||--o{ logtagihan : melakukan
+user ||--o{ komplain : membuat
+kamar ||--o{ tagihan : memiliki
+tagihan ||--o{ detail : berisi
+tagihan ||--o{ logtagihan : memiliki
+tagihan ||--o| transaksi : menghasilkan (satu)
+kamar ||--o{ kamar_fasilitas : memiliki
+fasilitas ||--o{ kamar_fasilitas : dimiliki
+@enduml

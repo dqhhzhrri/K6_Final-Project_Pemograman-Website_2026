@@ -1,22 +1,40 @@
-import { useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RiNotification4Line } from '@remixicon/react';
 import useKostkuData from '../../hooks/useKostkuData';
 import { getSession } from '../../services/authService';
 import { getTenantNotifications } from '../../services/tenantNotificationService';
 
+function safeSessionStorageGet(key) {
+  try {
+    return JSON.parse(sessionStorage.getItem(key) || '[]');
+  } catch {
+    return [];
+  }
+}
+
 export default function TenantNotification() {
   useKostkuData();
   const { id } = getSession();
+  const safeId = String(id);
   const key = `kostku_read_${id}`;
   const [open, setOpen] = useState(false);
-  const [read, setRead] = useState(() => JSON.parse(localStorage.getItem(key) || '[]'));
-  const items = getTenantNotifications(id);
+  const [read, setRead] = useState(() => safeSessionStorageGet(key));
+  const [items, setItems] = useState([]);
+
+  useEffect(() => {
+    getTenantNotifications(safeId).then(setItems).catch(() => setItems([]));
+  }, [safeId]);
+
   const unread = items.filter((n) => !read.includes(n.id)).length;
 
   function markRead(itemId) {
     const next = [...new Set([...read, itemId])];
-    localStorage.setItem(key, JSON.stringify(next));
+    try {
+      sessionStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      // Ignore storage access errors.
+    }
     setRead(next);
     setOpen(false);
   }

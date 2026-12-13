@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import Button from '../../components/common/Button';
 import { BILL_STATUS } from '../../services/paymentService';
 import { createQrisPayment, getQrisStatus, simulateQrisPaid } from '../../services/qrisService';
@@ -96,7 +96,10 @@ export default function PaymentQRIS({ bill, onPaid }) {
   }, [billId]);
 
   useEffect(() => {
-    start();
+    const timer = setTimeout(() => {
+      start();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [start]);
 
   // Hitung mundur + cek status ke BE secara berkala.
@@ -138,7 +141,7 @@ export default function PaymentQRIS({ bill, onPaid }) {
   if (phase === 'loading') {
     return (
       <div className="pay-panel pay-panel--center">
-        <p className="pay-hint">Menyiapkan QRIS…</p>
+        <p className="pay-hint">Menyiapkan QRISâ€¦</p>
       </div>
     );
   }
@@ -166,8 +169,8 @@ export default function PaymentQRIS({ bill, onPaid }) {
   if (phase === 'paid') {
     return (
       <div className="pay-panel pay-panel--center">
-        <p className="pay-panel-title">Pembayaran berhasil 🎉</p>
-        <p className="pay-hint">Pembayaranmu sudah terkonfirmasi otomatis. Mengalihkan ke dashboard…</p>
+        <p className="pay-panel-title">Pembayaran berhasil ðŸŽ‰</p>
+        <p className="pay-hint">Pembayaranmu sudah terkonfirmasi otomatis. Mengalihkan ke dashboardâ€¦</p>
       </div>
     );
   }
@@ -200,3 +203,4 @@ export default function PaymentQRIS({ bill, onPaid }) {
     </div>
   );
 }
+

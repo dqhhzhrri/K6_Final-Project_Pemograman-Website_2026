@@ -66,8 +66,11 @@ export default function NotificationMenu() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef(null);
+  const [notifications, setNotifications] = useState([]);
 
-  const notifications = getOwnerNotifications();
+  useEffect(() => {
+    getOwnerNotifications().then(setNotifications).catch(() => setNotifications([]));
+  }, []);
   const paymentNotifications = notifications.filter(
     (item) => item.type === NOTIFICATION_TYPE.PAYMENT
   );
