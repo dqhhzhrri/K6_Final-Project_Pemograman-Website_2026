@@ -18,7 +18,7 @@ const MENU = [
 export default function TenantLayout() {
   const navigate = useNavigate();
   const user = getSession();
-  const photo = useProfilePhoto(user?.id);
+  const photo = useProfilePhoto(user?.id, user?.avatarUrl);
   const [open, setOpen] = useState(false);
 
   return (
