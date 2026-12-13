@@ -18,29 +18,10 @@ import Complaint from './pages/tenant/Complaint';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import ManageComplaints from './pages/owner/ManageComplaints';
 import RouteErrorPage from './components/common/RouteErrorPage';
-import Button from './components/common/Button';
-import { getSession, homePathFor, logout } from './services/authService';
+import { getSession, homePathFor } from './services/authService';
 import Profile from './pages/tenant/Profile';
 import Landing from './pages/Landing';
 
-
-function TenantPlaceholder() {
-  return (
-    <div style={{ padding: '2rem' }}>
-      <h2>Dashboard Penghuni (segera dibuat)</h2>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => {
-          logout();
-          window.location.href = '/login';
-        }}
-      >
-        Keluar
-      </Button>
-    </div>
-  );
-}
 
 function NotFoundPage() {
   const session = getSession();

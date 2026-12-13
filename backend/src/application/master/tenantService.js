@@ -51,7 +51,7 @@ function formatTenant(user) {
   };
 }
 
-export async function listTenants({ search = '', status = '' } = {}) {
+export async function listTenants({ search = '', status = '', page: rawPage = 1, limit: rawLimit = 50 } = {}) {
   const where = { role: 'PENGHUNI' };
   if (search) {
     const q = String(search).trim();
@@ -63,31 +63,45 @@ export async function listTenants({ search = '', status = '' } = {}) {
     ];
   }
 
-  const users = await prisma.user.findMany({
-    where,
-    orderBy: { createdAt: 'desc' },
-    include: {
-      kamar: { select: { id: true, nomorKamar: true, hargaDasar: true } },
-      tagihan: {
-        orderBy: [{ tahun: 'desc' }, { bulan: 'desc' }],
-        take: 1,
-        select: {
-          id: true,
-          kodeInvoice: true,
-          bulanLabel: true,
-          totalNominal: true,
-          status: true,
+  const page = Math.max(1, Number(rawPage ?? 1) || 1);
+  const limit = Math.min(100, Math.max(1, Number(rawLimit ?? 50) || 50));
+
+  const [users, total] = await Promise.all([
+    prisma.user.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit,
+      include: {
+        kamar: { select: { id: true, nomorKamar: true, hargaDasar: true } },
+        tagihan: {
+          orderBy: [{ tahun: 'desc' }, { bulan: 'desc' }],
+          take: 1,
+          select: {
+            id: true,
+            kodeInvoice: true,
+            bulanLabel: true,
+            totalNominal: true,
+            status: true,
+          },
         },
       },
-    },
-  });
+    }),
+    prisma.user.count({ where }),
+  ]);
 
   let formatted = users.map(formatTenant);
   if (status) {
     const target = String(status).trim().toLowerCase();
     formatted = formatted.filter((t) => t.statusPembayaran.toLowerCase() === target);
   }
-  return formatted;
+  return {
+    data: formatted,
+    total,
+    page,
+    limit,
+    totalPages: Math.ceil(total / limit),
+  };
 }
 
 export async function getTenantById(id) {
@@ -122,13 +136,14 @@ export async function getTenantById(id) {
 export async function createTenant(
   {
     nama,
-    email,
+    email = '',
     password = 'penghuni123',
     noHp = '',
     noKtp = null,
     kamarId = null,
     nomorKamar = null,
     tanggalMasuk = null,
+    avatarUrl = null,
     durasiSewa = 1,
     tanggalJatuhTempo = 5,
     createInitialBill = true,
@@ -136,7 +151,8 @@ export async function createTenant(
   adminId
 ) {
   const cleanName = String(nama || '').trim();
-  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanEmail = String(email || '').trim().toLowerCase()
+    || `penghuni-${Date.now()}@kostku.demo`;
 
   if (!cleanName || !cleanEmail) {
     throw new HttpError(400, 'Nama dan email penghuni wajib diisi.');
@@ -172,6 +188,7 @@ export async function createTenant(
         password: hashedPassword,
         noHp: String(noHp || '').trim(),
         noKtp: noKtp ? String(noKtp).trim() : null,
+        avatarUrl: avatarUrl ? String(avatarUrl).trim() : null,
         role: 'PENGHUNI',
         tanggalMasuk: startDate,
         durasiSewa: rentMonths,

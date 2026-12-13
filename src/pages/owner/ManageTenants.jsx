@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RiArrowLeftLine, RiUpload2Line } from '@remixicon/react';
 import Button from '../../components/common/Button';
@@ -14,7 +14,7 @@ import useKostkuData from '../../hooks/useKostkuData';
 export default function ManageTenants() {
   useKostkuData();
   const navigate = useNavigate();
-  const rooms = getRooms();
+  const [rooms, setRooms] = useState([]);
   const emptyRooms = rooms.filter((r) => r.status === 'Kosong');
 
   const [name, setName] = useState('');
@@ -24,6 +24,10 @@ export default function ManageTenants() {
   const [avatar, setAvatar] = useState('');
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    getRooms().then(setRooms).catch(() => setRooms([]));
+  }, []);
 
   const previewRoomCode = normalizeRoomCode(roomNumber);
 
@@ -40,7 +44,7 @@ export default function ManageTenants() {
     }
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     setError('');
 
@@ -82,7 +86,7 @@ export default function ManageTenants() {
 
     let created;
     try {
-      created = addTenant({
+      created = await addTenant({
         name,
         roomNumber: normalizedRoom,
         phone,

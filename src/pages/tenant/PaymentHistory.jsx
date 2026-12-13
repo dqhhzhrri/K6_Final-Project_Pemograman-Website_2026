@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import useKostkuData from '../../hooks/useKostkuData';
 import { getSession } from '../../services/authService';
 import { METHOD_LABELS, getBills } from '../../services/paymentService';
@@ -14,14 +15,30 @@ const LABEL = {
 export default function PaymentHistory() {
   useKostkuData();
   const { id } = getSession();
-  const entries = getBills()
-    .filter((b) => b.tenantId === id)
-    .flatMap((b) => {
-        
-      const list = b.history?.length ? b.history : b.paidAt ? [{ type: 'submitted', method: b.method, at: b.paidAt }] : [];
-      return list.map((h) => ({ ...h, title: `${b.month} ${b.year}`, method: h.method ?? b.method }));
-    })
-    .sort((a, b) => b.at.localeCompare(a.at));
+  const [entries, setEntries] = useState([]);
+
+  useEffect(() => {
+    getBills()
+      .then((bills) => {
+        const data = bills
+          .filter((b) => b.tenantId === String(id))
+          .flatMap((b) => {
+            const list = b.history?.length
+              ? b.history
+              : b.paidAt
+                ? [{ type: 'submitted', method: b.method, at: b.paidAt }]
+                : [];
+            return list.map((h) => ({
+              ...h,
+              title: `${b.month} ${b.year}`,
+              method: h.method ?? b.method,
+            }));
+          })
+          .sort((a, b) => String(b.at).localeCompare(String(a.at)));
+        setEntries(data);
+      })
+      .catch(() => setEntries([]));
+  }, [id]);
 
   return (
     <section className="t-card">

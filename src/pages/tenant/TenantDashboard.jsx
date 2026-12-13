@@ -7,13 +7,19 @@ import { getBillForTenant } from '../../services/paymentService';
 
 export default function TenantDashboard() {
   const user = getSession();
-  const [bill, setBill] = useState(() => getBillForTenant(user.id));
+  const [bill, setBill] = useState(null);
 
   useEffect(() => {
-    const refresh = () => setBill(getBillForTenant(user.id));
+    let active = true;
+    async function refresh() {
+      const data = await getBillForTenant(user.id).catch(() => null);
+      if (active) setBill(data);
+    }
+    refresh();
     window.addEventListener('focus', refresh);
     window.addEventListener('storage', refresh);
     return () => {
+      active = false;
       window.removeEventListener('focus', refresh);
       window.removeEventListener('storage', refresh);
     };
