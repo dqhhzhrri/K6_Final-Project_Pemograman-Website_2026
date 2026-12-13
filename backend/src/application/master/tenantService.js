@@ -1,7 +1,13 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from '../../infrastructure/database/prisma.js';
+import {
+  deleteFromStorage,
+  uploadImageToStorage,
+} from '../../infrastructure/storage/supabaseStorage.js';
 import { computeRentInfo, normalizeRoomCode } from '../../domain/shared/userPolicy.js';
 import { HttpError } from '../../presentation/utils/httpError.js';
+
+const AVATAR_BUCKET = process.env.SUPABASE_BUCKET_AVATARS || 'avatars';
 
 const MONTH_NAMES = [
   'Januari',
@@ -133,7 +139,8 @@ export async function createTenant(
     tanggalJatuhTempo = 5,
     createInitialBill = true,
   },
-  adminId
+  adminId,
+  photoFile
 ) {
   const cleanName = String(nama || '').trim();
   const cleanEmail = String(email || '').trim().toLowerCase();
@@ -149,103 +156,128 @@ export async function createTenant(
   const startDate = tanggalMasuk ? new Date(tanggalMasuk) : new Date();
   const rentMonths = Math.max(1, Number(durasiSewa) || 1);
   const dueDay = Math.min(28, Math.max(1, Number(tanggalJatuhTempo) || 5));
+  const uploadedAvatar = photoFile
+    ? await uploadImageToStorage({
+        bucket: AVATAR_BUCKET,
+        folder: 'tenant-avatars',
+        file: photoFile,
+        maxSizeMB: 2,
+      })
+    : null;
 
-  const created = await prisma.$transaction(async (tx) => {
-    let targetRoom = null;
-    if (kamarId) {
-      targetRoom = await tx.kamar.findUnique({ where: { id: Number(kamarId) } });
-      if (!targetRoom) throw new HttpError(404, 'Kamar yang dipilih tidak ditemukan.');
-    } else if (nomorKamar) {
-      const code = normalizeRoomCode(nomorKamar);
-      targetRoom = await tx.kamar.findUnique({ where: { nomorKamar: code } });
-      if (!targetRoom) throw new HttpError(404, `Kamar ${code} tidak ditemukan.`);
-    }
+  let created;
+  try {
+    created = await prisma.$transaction(async (tx) => {
+      let targetRoom = null;
+      if (kamarId) {
+        targetRoom = await tx.kamar.findUnique({ where: { id: Number(kamarId) } });
+        if (!targetRoom) throw new HttpError(404, 'Kamar yang dipilih tidak ditemukan.');
+      } else if (nomorKamar) {
+        const code = normalizeRoomCode(nomorKamar);
+        targetRoom = await tx.kamar.findUnique({ where: { nomorKamar: code } });
+        if (!targetRoom) throw new HttpError(404, `Kamar ${code} tidak ditemukan.`);
+      }
 
-    if (targetRoom && (targetRoom.penghuniId || targetRoom.terisi >= targetRoom.kapasitas)) {
-      throw new HttpError(400, `Kamar ${targetRoom.nomorKamar} sudah terisi penuh.`);
-    }
+      if (targetRoom && (targetRoom.penghuniId || targetRoom.terisi >= targetRoom.kapasitas)) {
+        throw new HttpError(400, `Kamar ${targetRoom.nomorKamar} sudah terisi penuh.`);
+      }
 
-    const tenant = await tx.user.create({
-      data: {
-        nama: cleanName,
-        email: cleanEmail,
-        password: hashedPassword,
-        noHp: String(noHp || '').trim(),
-        noKtp: noKtp ? String(noKtp).trim() : null,
-        role: 'PENGHUNI',
-        tanggalMasuk: startDate,
-        durasiSewa: rentMonths,
-        tanggalJatuhTempo: dueDay,
-      },
-    });
-
-    if (targetRoom) {
-      await tx.kamar.update({
-        where: { id: targetRoom.id },
+      const tenant = await tx.user.create({
         data: {
-          penghuniId: tenant.id,
-          terisi: targetRoom.terisi + 1,
+          nama: cleanName,
+          email: cleanEmail,
+          password: hashedPassword,
+          noHp: String(noHp || '').trim(),
+          noKtp: noKtp ? String(noKtp).trim() : null,
+          avatarUrl: uploadedAvatar?.url ?? null,
+          role: 'PENGHUNI',
+          tanggalMasuk: startDate,
+          durasiSewa: rentMonths,
+          tanggalJatuhTempo: dueDay,
         },
       });
 
-      if (createInitialBill) {
-        const year = startDate.getFullYear();
-        const monthIndex = startDate.getMonth();
-        const month = monthIndex + 1;
-        const mm = String(month).padStart(2, '0');
-        const monthLabel = `${MONTH_NAMES[monthIndex]} ${year}`;
-        const kodeInvoice = `INV-${year}${mm}-${targetRoom.nomorKamar}-${tenant.id}`;
-
-        await tx.tagihan.create({
+      if (targetRoom) {
+        await tx.kamar.update({
+          where: { id: targetRoom.id },
           data: {
-            kodeInvoice,
-            bulan: month,
-            bulanLabel: monthLabel,
-            tahun: year,
-            jatuhTempo: new Date(year, monthIndex, dueDay),
-            totalNominal: targetRoom.hargaDasar,
-            status: 'BELUM_BAYAR',
-            kamarId: targetRoom.id,
             penghuniId: tenant.id,
-            detailItem: {
-              create: [
-                {
-                  keterangan: `Sewa Kamar ${targetRoom.nomorKamar} (${monthLabel})`,
-                  jumlah: targetRoom.hargaDasar,
-                },
-              ],
-            },
-            log: {
-              create: [
-                {
-                  aksi: 'BUAT_TAGIHAN',
-                  statusLama: '-',
-                  statusBaru: 'BELUM_BAYAR',
-                  keterangan: `Tagihan awal otomatis untuk penghuni ${cleanName}`,
-                  actorId: adminId || null,
-                },
-              ],
-            },
+            terisi: targetRoom.terisi + 1,
           },
         });
+
+        if (createInitialBill) {
+          const year = startDate.getFullYear();
+          const monthIndex = startDate.getMonth();
+          const month = monthIndex + 1;
+          const mm = String(month).padStart(2, '0');
+          const monthLabel = `${MONTH_NAMES[monthIndex]} ${year}`;
+          const kodeInvoice = `INV-${year}${mm}-${targetRoom.nomorKamar}-${tenant.id}`;
+
+          await tx.tagihan.create({
+            data: {
+              kodeInvoice,
+              bulan: month,
+              bulanLabel: monthLabel,
+              tahun: year,
+              jatuhTempo: new Date(year, monthIndex, dueDay),
+              totalNominal: targetRoom.hargaDasar,
+              status: 'BELUM_BAYAR',
+              kamarId: targetRoom.id,
+              penghuniId: tenant.id,
+              detailItem: {
+                create: [
+                  {
+                    keterangan: `Sewa Kamar ${targetRoom.nomorKamar} (${monthLabel})`,
+                    jumlah: targetRoom.hargaDasar,
+                  },
+                ],
+              },
+              log: {
+                create: [
+                  {
+                    aksi: 'BUAT_TAGIHAN',
+                    statusLama: '-',
+                    statusBaru: 'BELUM_BAYAR',
+                    keterangan: `Tagihan awal otomatis untuk penghuni ${cleanName}`,
+                    actorId: adminId || null,
+                  },
+                ],
+              },
+            },
+          });
+        }
+      }
+
+      return tx.user.findUnique({
+        where: { id: tenant.id },
+        include: {
+          kamar: { select: { id: true, nomorKamar: true, hargaDasar: true } },
+          tagihan: { orderBy: [{ tahun: 'desc' }, { bulan: 'desc' }], take: 1 },
+        },
+      });
+    });
+  } catch (error) {
+    if (uploadedAvatar?.url) {
+      try {
+        await deleteFromStorage({
+          bucket: AVATAR_BUCKET,
+          fileUrl: uploadedAvatar.url,
+        });
+      } catch (cleanupError) {
+        console.error('Gagal membersihkan foto penghuni setelah pembuatan akun gagal.', cleanupError);
       }
     }
-
-    return tx.user.findUnique({
-      where: { id: tenant.id },
-      include: {
-        kamar: { select: { id: true, nomorKamar: true, hargaDasar: true } },
-        tagihan: { orderBy: [{ tahun: 'desc' }, { bulan: 'desc' }], take: 1 },
-      },
-    });
-  });
+    throw error;
+  }
 
   return formatTenant(created);
 }
 
 export async function updateTenant(
   id,
-  { nama, noHp, noKtp, kamarId, tanggalMasuk, durasiSewa, tanggalJatuhTempo }
+  { nama, noHp, noKtp, kamarId, tanggalMasuk, durasiSewa, tanggalJatuhTempo },
+  photoFile
 ) {
   const tenantId = Number(id);
   if (!Number.isInteger(tenantId) || tenantId <= 0) {
@@ -272,48 +304,91 @@ export async function updateTenant(
     data.tanggalJatuhTempo = Math.min(28, Math.max(1, Number(tanggalJatuhTempo) || 5));
   }
 
-  const updated = await prisma.$transaction(async (tx) => {
-    if (kamarId !== undefined) {
-      const nextRoomId = kamarId === null ? null : Number(kamarId);
-      const currentRoomId = existing.kamar?.id ?? null;
+  const uploadedAvatar = photoFile
+    ? await uploadImageToStorage({
+        bucket: AVATAR_BUCKET,
+        folder: 'tenant-avatars',
+        file: photoFile,
+        maxSizeMB: 2,
+      })
+    : null;
+  if (uploadedAvatar) data.avatarUrl = uploadedAvatar.url;
 
-      if (nextRoomId !== currentRoomId) {
-        if (currentRoomId) {
-          await tx.kamar.update({
-            where: { id: currentRoomId },
-            data: {
-              penghuniId: null,
-              terisi: Math.max(0, existing.kamar.terisi - 1),
-            },
-          });
+  let updated;
+  try {
+    updated = await prisma.$transaction(async (tx) => {
+      if (kamarId !== undefined) {
+        const nextRoomId =
+          kamarId === null || kamarId === '' ? null : Number(kamarId);
+        if (
+          nextRoomId !== null &&
+          (!Number.isInteger(nextRoomId) || nextRoomId <= 0)
+        ) {
+          throw new HttpError(400, 'ID kamar tidak valid.');
         }
+        const currentRoomId = existing.kamar?.id ?? null;
 
-        if (nextRoomId) {
-          const targetRoom = await tx.kamar.findUnique({ where: { id: nextRoomId } });
-          if (!targetRoom) throw new HttpError(404, 'Kamar tujuan tidak ditemukan.');
-          if (targetRoom.penghuniId || targetRoom.terisi >= targetRoom.kapasitas) {
-            throw new HttpError(400, `Kamar ${targetRoom.nomorKamar} sudah terisi penuh.`);
+        if (nextRoomId !== currentRoomId) {
+          if (currentRoomId) {
+            await tx.kamar.update({
+              where: { id: currentRoomId },
+              data: {
+                penghuniId: null,
+                terisi: Math.max(0, existing.kamar.terisi - 1),
+              },
+            });
           }
-          await tx.kamar.update({
-            where: { id: nextRoomId },
-            data: {
-              penghuniId: tenantId,
-              terisi: targetRoom.terisi + 1,
-            },
-          });
+
+          if (nextRoomId) {
+            const targetRoom = await tx.kamar.findUnique({ where: { id: nextRoomId } });
+            if (!targetRoom) throw new HttpError(404, 'Kamar tujuan tidak ditemukan.');
+            if (targetRoom.penghuniId || targetRoom.terisi >= targetRoom.kapasitas) {
+              throw new HttpError(400, `Kamar ${targetRoom.nomorKamar} sudah terisi penuh.`);
+            }
+            await tx.kamar.update({
+              where: { id: nextRoomId },
+              data: {
+                penghuniId: tenantId,
+                terisi: targetRoom.terisi + 1,
+              },
+            });
+          }
         }
       }
-    }
 
-    return tx.user.update({
-      where: { id: tenantId },
-      data,
-      include: {
-        kamar: { select: { id: true, nomorKamar: true, hargaDasar: true } },
-        tagihan: { orderBy: [{ tahun: 'desc' }, { bulan: 'desc' }], take: 1 },
-      },
+      return tx.user.update({
+        where: { id: tenantId },
+        data,
+        include: {
+          kamar: { select: { id: true, nomorKamar: true, hargaDasar: true } },
+          tagihan: { orderBy: [{ tahun: 'desc' }, { bulan: 'desc' }], take: 1 },
+        },
+      });
     });
-  });
+  } catch (error) {
+    if (uploadedAvatar?.url) {
+      try {
+        await deleteFromStorage({
+          bucket: AVATAR_BUCKET,
+          fileUrl: uploadedAvatar.url,
+        });
+      } catch (cleanupError) {
+        console.error('Gagal membersihkan foto penghuni setelah pembaruan gagal.', cleanupError);
+      }
+    }
+    throw error;
+  }
+
+  if (uploadedAvatar && existing.avatarUrl) {
+    try {
+      await deleteFromStorage({
+        bucket: AVATAR_BUCKET,
+        fileUrl: existing.avatarUrl,
+      });
+    } catch (cleanupError) {
+      console.error('Gagal membersihkan foto profil penghuni sebelumnya.', cleanupError);
+    }
+  }
 
   return formatTenant(updated);
 }

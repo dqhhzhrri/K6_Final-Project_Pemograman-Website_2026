@@ -1362,6 +1362,10 @@ select {
   font-weight: 600;
 }
 
+.finance-transaction-success {
+  margin-top: 2rem;
+}
+
 .dashboard-banner-close {
   border: none;
   background: transparent;
