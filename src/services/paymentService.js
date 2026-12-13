@@ -12,7 +12,6 @@ export const BILL_STATUS = {
 };
 
 export const PAYMENT_METHODS = ['qris', 'transfer', 'cash', 'ewallet'];
-export const MANUAL_PAYMENT_METHODS = ['transfer', 'cash', 'ewallet'];
 
 export const METHOD_LABELS = {
   qris: 'QRIS',

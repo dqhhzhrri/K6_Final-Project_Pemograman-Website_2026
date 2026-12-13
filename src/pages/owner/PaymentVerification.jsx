@@ -84,7 +84,6 @@ function toVerificationItem(bill, tenants) {
       targetBank: 'KostKu',
     },
     rejectReason: bill.note,
-    autoVerified: bill.method === 'qris' && bill.status === BILL_STATUS.PAID,
   };
 }
 

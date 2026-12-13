@@ -5,7 +5,7 @@ import Button from '../../components/common/Button';
 import { getSession } from '../../services/authService';
 import {
   METHOD_LABELS,
-  MANUAL_PAYMENT_METHODS,
+  PAYMENT_METHODS,
   canStartPayment,
   getBillForTenant,
   submitPayment,
@@ -34,8 +34,7 @@ export default function UploadProof() {
 
   useEffect(() => () => filesRef.current.forEach((f) => URL.revokeObjectURL(f.url)), []);
 
-  if (method === 'qris') return <Navigate to="/tenant/pembayaran" replace />;
-  if (!canStartPayment(bill) || !MANUAL_PAYMENT_METHODS.includes(method)) {
+  if (!canStartPayment(bill) || !PAYMENT_METHODS.includes(method)) {
     return <Navigate to="/tenant/dashboard" replace />;
   }
 

@@ -192,10 +192,7 @@ export default function ManageTenants() {
                 <div className="photo-upload-info">
                   <div className="photo-upload-actions">
                     <label htmlFor="tenant-avatar" className="quick-pill-btn">
-                      <RiUpload2Line
-                        size={15}
-                        style={{ verticalAlign: 'text-bottom', marginRight: '0.3rem' }}
-                      />
+                      <RiUpload2Line size={15} />
                       {avatar ? 'Ganti Foto' : 'Pilih Foto Wajah'}
                     </label>
                     {avatar && (
