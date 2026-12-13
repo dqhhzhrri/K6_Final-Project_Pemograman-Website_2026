@@ -8,6 +8,7 @@ import {
   verifyAdminSession,
   verifyUserSession,
 } from '../../services/authService';
+import { syncDataForRole } from '../../services/syncService';
 
 export default function ProtectedRoute({ role }) {
   const location = useLocation();
@@ -26,6 +27,12 @@ export default function ProtectedRoute({ role }) {
         if (!active || result.aborted) return;
 
         if (result.ok) {
+          try {
+            await syncDataForRole(ROLES.OWNER, controller.signal);
+          } catch {
+            // Biarkan halaman tetap render dengan data cache bila salah satu endpoint sementara gagal
+          }
+          if (!active) return;
           setGuardState({ status: 'authorized', user: getSession() });
         } else {
           // Stealth 404: anonim atau penghuni yang mengganti URL ke /owner/* tidak diberi tahu halaman admin ada
@@ -48,6 +55,12 @@ export default function ProtectedRoute({ role }) {
         return;
       }
 
+      try {
+        await syncDataForRole(result.user.role, controller.signal);
+      } catch {
+        // Biarkan halaman tetap render bila sinkronisasi parsial gagal
+      }
+      if (!active) return;
       setGuardState({ status: 'authorized', user: result.user });
     }
 

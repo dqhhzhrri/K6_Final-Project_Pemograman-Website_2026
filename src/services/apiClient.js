@@ -1,74 +1,67 @@
 import {
-  getAdminAuthHeaders,
+  getAdminApprovalKey,
   getAuthToken,
-  logout,
+  refreshAdminApprovalKey,
 } from './authService.js';
 
-const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/+$/, '');
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:3000'
+).replace(/\/+$/, '');
 
-export class ApiError extends Error {
-  constructor(message, status = 0, details = null) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.details = details;
-  }
-}
-
-async function request(path, options = {}) {
-  const { params, ...fetchOptions } = options;
-  const isAdminRequest = options.admin === true;
-  const baseHeaders = isAdminRequest ? getAdminAuthHeaders() : {};
+export async function apiRequest(
+  path,
+  {
+    method = 'GET',
+    body = undefined,
+    isFormData = false,
+    requireAdminKey = false,
+    signal = undefined,
+  } = {}
+) {
   const token = getAuthToken();
-  if (token && !baseHeaders.Authorization) {
-    baseHeaders.Authorization = `Bearer ${token}`;
-  }
-  const headers = {
-    ...(fetchOptions.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
-    ...baseHeaders,
-    ...(options.headers || {}),
-  };
+  const headers = {};
 
-  const url = new URL(`${API_BASE_URL}${path}`);
-  if (params) {
-    Object.entries(params).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== '') {
-        url.searchParams.set(key, value);
-      }
-    });
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  if (!isFormData && body !== undefined) {
+    headers['Content-Type'] = 'application/json';
   }
 
-  let res;
-  try {
-    res = await fetch(url.toString(), {
-      ...fetchOptions,
-      headers,
-    });
-  } catch {
-    throw new ApiError('Tidak dapat terhubung ke server backend. Pastikan server API sedang berjalan.', 0);
+  if (requireAdminKey) {
+    let key = getAdminApprovalKey();
+    if (!key) {
+      key = await refreshAdminApprovalKey(signal);
+    }
+    if (key) {
+      headers['x-admin-approval-key'] = key;
+    }
+  }
+
+  const makeInit = (hdrs) => ({
+    method,
+    headers: hdrs,
+    signal,
+    ...(body !== undefined
+      ? { body: isFormData ? body : JSON.stringify(body) }
+      : {}),
+  });
+
+  let res = await fetch(`${API_BASE_URL}${path}`, makeInit(headers));
+
+  // Jika approval key 15 menit habis saat admin melakukan mutasi, refresh 1x lalu ulangi
+  if (requireAdminKey && res.status === 403 && token) {
+    const freshKey = await refreshAdminApprovalKey(signal);
+    if (freshKey) {
+      headers['x-admin-approval-key'] = freshKey;
+      res = await fetch(`${API_BASE_URL}${path}`, makeInit(headers));
+    }
   }
 
   const payload = await res.json().catch(() => ({}));
-  if (!res.ok || payload.success === false) {
-    const message = payload.message || `Permintaan gagal (${res.status}).`;
-    if (res.status === 401) {
-      logout();
-      window.dispatchEvent(new Event('kostku:auth-expired'));
-    }
-    throw new ApiError(message, res.status, payload.details);
+  if (!res.ok || payload?.success === false) {
+    throw new Error(payload?.message || `Permintaan gagal (HTTP ${res.status}).`);
   }
 
-  return payload.data;
+  return payload;
 }
-
-export const apiGet = (path, options = {}) =>
-  request(path, { method: 'GET', ...options });
-
-export const apiPost = (path, body, options = {}) =>
-  request(path, { method: 'POST', body: JSON.stringify(body), ...options });
-
-export const apiPatch = (path, body, options = {}) =>
-  request(path, { method: 'PATCH', body: JSON.stringify(body), ...options });
-
-export const apiDelete = (path, options = {}) =>
-  request(path, { method: 'DELETE', ...options });

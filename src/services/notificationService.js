@@ -1,9 +1,27 @@
-import { apiGet } from './apiClient';
+import { DEFAULT_AVATAR } from './tenantService.js';
 
 export const NOTIFICATION_TYPE = {
   PAYMENT: 'payment',
   COMPLAINT: 'complaint',
 };
+
+let ownerNotificationsCache = [];
+
+export function setOwnerNotificationsCache(apiPayload) {
+  const rawItems = Array.isArray(apiPayload)
+    ? apiPayload
+    : Array.isArray(apiPayload?.items)
+      ? apiPayload.items
+      : [];
+  ownerNotificationsCache = rawItems.map((item) => ({
+    ...item,
+    avatar: item.avatar || DEFAULT_AVATAR,
+  }));
+}
+
+export function clearOwnerNotificationsCache() {
+  ownerNotificationsCache = [];
+}
 
 export function formatNotificationTime(isoString, now = new Date()) {
   if (!isoString) return 'Baru saja';
@@ -31,6 +49,6 @@ export function formatNotificationTime(isoString, now = new Date()) {
   return `${day} ${month} ${year} • ${hours}:${minutes}`;
 }
 
-export async function getOwnerNotifications() {
-  return (await apiGet('/api/notifikasi', { admin: true })) || [];
+export function getOwnerNotifications() {
+  return ownerNotificationsCache;
 }

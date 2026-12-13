@@ -1,26 +1,55 @@
-﻿import { apiDelete, apiGet, apiPost } from './apiClient';
-import { BILL_STATUS, getBills } from './paymentService';
-import { emitDataChange } from './dataChangeService';
+import { apiRequest } from './apiClient.js';
+import { emitDataChange } from './dataChangeService.js';
+import { BILL_STATUS, getBills } from './paymentService.js';
 
-function toFeTx(transaction) {
-  return {
-    id: String(transaction.id),
-    date: transaction.date || '',
-    dateLabel: transaction.dateLabel || transaction.date || '',
-    month: transaction.month || (transaction.date ? transaction.date.slice(5, 7) : ''),
-    year: transaction.year || (transaction.date ? transaction.date.slice(0, 4) : ''),
-    description: transaction.description || '',
-    category: transaction.category || '',
-    amount: transaction.amount || 0,
-    status: transaction.status || 'Pemasukan',
-  };
-}
+let transactionsCache = [];
 
 function localDateKey(date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+function formatDateLabel(dateString) {
+  return new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(`${dateString}T00:00:00`));
+}
+
+function mapApiTransaction(tx) {
+  const dateStr = tx.tanggal ? String(tx.tanggal).slice(0, 10) : localDateKey(new Date());
+  return {
+    id: tx.id,
+    date: dateStr,
+    dateLabel: formatDateLabel(dateStr),
+    month: dateStr.slice(5, 7),
+    year: dateStr.slice(0, 4),
+    description: tx.deskripsi || '',
+    category: tx.kategori || '',
+    amount: Number(tx.nominal) || 0,
+    status: tx.jenis === 'PENGELUARAN' ? 'Pengeluaran' : 'Pemasukan',
+    tagihanId: tx.tagihanId ?? null,
+  };
+}
+
+export function setTransactionsCache(apiTx = []) {
+  transactionsCache = Array.isArray(apiTx)
+    ? apiTx.map(mapApiTransaction).sort((a, b) => b.date.localeCompare(a.date))
+    : [];
+}
+
+export function clearTransactionsCache() {
+  transactionsCache = [];
+}
+
+export async function refreshTransactions() {
+  const res = await apiRequest('/api/transaksi');
+  setTransactionsCache(res.data);
+  emitDataChange();
+  return transactionsCache;
 }
 
 export async function addFinancialTransaction({
@@ -30,35 +59,55 @@ export async function addFinancialTransaction({
   type,
   date,
 }) {
-  const created = await apiPost('/api/transaksi', {
-    deskripsi: description,
-    kategori: category,
-    nominal: Number(amount),
-    jenis: type === 'Pemasukan' ? 'PEMASUKAN' : 'PENGELUARAN',
-    tanggal: date,
-  }, { admin: true });
+  const numericAmount = Number(amount);
+  if (
+    !String(description || '').trim() ||
+    !String(category || '').trim() ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    !Number.isFinite(numericAmount) ||
+    numericAmount <= 0
+  ) {
+    throw new Error('Keterangan, kategori, tanggal, dan nominal wajib diisi.');
+  }
+  if (!['Pemasukan', 'Pengeluaran'].includes(type)) {
+    throw new Error('Jenis transaksi tidak valid.');
+  }
+
+  const res = await apiRequest('/api/transaksi', {
+    method: 'POST',
+    body: {
+      deskripsi: description.trim(),
+      kategori: category.trim(),
+      nominal: Math.round(numericAmount),
+      jenis: type === 'Pengeluaran' ? 'PENGELUARAN' : 'PEMASUKAN',
+      tanggal: date,
+    },
+  });
+
+  const created = mapApiTransaction(res.data);
+  transactionsCache = [created, ...transactionsCache].sort((a, b) =>
+    b.date.localeCompare(a.date)
+  );
   emitDataChange();
-  return toFeTx(created);
+  return created;
 }
 
 export async function deleteFinancialTransaction(transactionId) {
-  const result = await apiDelete(`/api/transaksi/${transactionId}`, { admin: true });
-  emitDataChange();
-  return result;
-}
-
-export async function getFinancialTransactions() {
-  const transactions = (await apiGet('/api/transaksi', { admin: true, params: { limit: 100 } })) || [];
-
-  return transactions.map(toFeTx).sort((a, b) =>
-    String(b.date).localeCompare(String(a.date))
+  await apiRequest(`/api/transaksi/${transactionId}`, { method: 'DELETE' });
+  transactionsCache = transactionsCache.filter(
+    (t) => String(t.id) !== String(transactionId)
   );
+  emitDataChange();
 }
 
-export async function getMonthlyFinancialSummary(date = new Date()) {
+export function getFinancialTransactions() {
+  return transactionsCache;
+}
+
+export function getMonthlyFinancialSummary(date = new Date()) {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const year = String(date.getFullYear());
-  const transactions = (await getFinancialTransactions()).filter(
+  const transactions = transactionsCache.filter(
     (transaction) => transaction.month === month && transaction.year === year
   );
   const income = transactions
@@ -71,9 +120,9 @@ export async function getMonthlyFinancialSummary(date = new Date()) {
   return { income, expenses, profit: income - expenses, transactions };
 }
 
-export async function getOverdueBillSummary(date = new Date()) {
+export function getOverdueBillSummary(date = new Date()) {
   const today = localDateKey(date);
-  const overdueBills = (await getBills()).filter(
+  const overdueBills = getBills().filter(
     (bill) => bill.status !== BILL_STATUS.PAID && bill.dueDate <= today
   );
   return {
@@ -82,7 +131,7 @@ export async function getOverdueBillSummary(date = new Date()) {
   };
 }
 
-export async function getYearlyFinanceChartData(year = new Date().getFullYear()) {
+export function getYearlyFinanceChartData(year = new Date().getFullYear()) {
   const monthNames = [
     'Januari',
     'Februari',
@@ -98,10 +147,20 @@ export async function getYearlyFinanceChartData(year = new Date().getFullYear())
     'Desember',
   ];
   const shortNames = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
   ];
-  const transactions = (await getFinancialTransactions()).filter(
+  const transactions = transactionsCache.filter(
     (transaction) => transaction.year === String(year)
   );
 
@@ -124,4 +183,8 @@ export async function getYearlyFinanceChartData(year = new Date().getFullYear())
       laba: (income - expenses) / 1000000,
     };
   });
+}
+
+export async function resetFinanceDemoData() {
+  await refreshTransactions();
 }

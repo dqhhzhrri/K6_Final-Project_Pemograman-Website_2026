@@ -11,6 +11,7 @@ import {
   formatNotificationTime,
   getOwnerNotifications,
 } from '../../services/notificationService';
+import { DEFAULT_AVATAR } from '../../services/tenantService';
 
 function NotificationSection({ title, items, onSelect }) {
   if (items.length === 0) return null;
@@ -30,9 +31,13 @@ function NotificationSection({ title, items, onSelect }) {
             >
               <span className="notification-dot" aria-hidden="true" />
               <img
-                src={item.avatar}
+                src={item.avatar || DEFAULT_AVATAR}
                 alt={item.tenantName}
                 className="notification-avatar"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = DEFAULT_AVATAR;
+                }}
               />
               <div className="notification-content">
                 <p className="notification-desc">{item.description}</p>
@@ -66,11 +71,8 @@ export default function NotificationMenu() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef(null);
-  const [notifications, setNotifications] = useState([]);
 
-  useEffect(() => {
-    getOwnerNotifications().then(setNotifications).catch(() => setNotifications([]));
-  }, []);
+  const notifications = getOwnerNotifications();
   const paymentNotifications = notifications.filter(
     (item) => item.type === NOTIFICATION_TYPE.PAYMENT
   );

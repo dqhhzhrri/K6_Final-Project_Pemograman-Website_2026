@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { RiBankLine, RiCashLine, RiQrCodeLine, RiWalletLine } from '@remixicon/react';
 import Button from '../../components/common/Button';
@@ -22,22 +22,8 @@ export default function PaymentMethod() {
   useKostkuData();
   const navigate = useNavigate();
   const user = getSession();
+  const bill = getBillForTenant(user.id);
   const [method, setMethod] = useState(null);
-  const [bill, setBill] = useState(null);
-
-  useEffect(() => {
-    let active = true;
-    getBillForTenant(user.id)
-      .then((data) => {
-        if (active) setBill(data);
-      })
-      .catch(() => {
-        if (active) setBill(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [user.id]);
 
   if (!canStartPayment(bill)) return <Navigate to="/tenant/dashboard" replace />;
 

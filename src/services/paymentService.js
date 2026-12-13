@@ -1,5 +1,6 @@
-﻿import { apiGet, apiPatch, apiPost } from './apiClient';
-import { emitDataChange } from './dataChangeService';
+import { apiRequest } from './apiClient.js';
+import { emitDataChange } from './dataChangeService.js';
+import { DEFAULT_AVATAR } from './tenantService.js';
 
 export const BILL_STATUS = {
   UNPAID: 'belum_bayar',
@@ -13,15 +14,6 @@ export const BILL_STATUS = {
 export const PAYMENT_METHODS = ['qris', 'transfer', 'cash', 'ewallet'];
 export const MANUAL_PAYMENT_METHODS = ['transfer', 'cash', 'ewallet'];
 
-export function canStartPayment(bill) {
-  return (
-    !!bill &&
-    [BILL_STATUS.UNPAID, BILL_STATUS.REJECTED, BILL_STATUS.EXPIRED, BILL_STATUS.PENDING_PAYMENT].includes(
-      bill.status
-    )
-  );
-}
-
 export const METHOD_LABELS = {
   qris: 'QRIS',
   transfer: 'Transfer Bank',
@@ -29,7 +21,7 @@ export const METHOD_LABELS = {
   cash: 'Tunai (Cash)',
 };
 
-export const OWNER_PAYMENT_INFO = {
+export let OWNER_PAYMENT_INFO = {
   ownerName: 'Bu Kos',
   bank: { name: 'BCA', number: '1234567890', holder: 'Bu Kos' },
   ewallets: [
@@ -39,109 +31,192 @@ export const OWNER_PAYMENT_INFO = {
   ],
 };
 
-function toFeStatus(status) {
-  switch (status) {
-    case 'BELUM_BAYAR':
-      return BILL_STATUS.UNPAID;
-    case 'MENUNGGU_VERIFIKASI':
-      return BILL_STATUS.PENDING;
-    case 'DITOLAK':
-      return BILL_STATUS.REJECTED;
-    case 'LUNAS':
-      return BILL_STATUS.PAID;
-    default:
-      return BILL_STATUS.UNPAID;
-  }
+const MONTH_NAMES = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+const DB_TO_FE_STATUS = {
+  BELUM_BAYAR: BILL_STATUS.UNPAID,
+  MENUNGGU_VERIFIKASI: BILL_STATUS.PENDING,
+  LUNAS: BILL_STATUS.PAID,
+  DITOLAK: BILL_STATUS.REJECTED,
+};
+
+const LOG_ACTION_TO_TYPE = {
+  UPLOAD_BUKTI: 'submitted',
+  SETUJUI_LUNAS: 'approved',
+  TOLAK_BUKTI: 'rejected',
+};
+
+let billsCache = [];
+
+function formatReceiptDate(isoValue) {
+  if (!isoValue) return 'Tanggal tidak tersedia';
+  return `${new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(isoValue))} WIB`;
 }
 
-function toFeMethod(method) {
-  const value = String(method || '').toLowerCase();
-  if (PAYMENT_METHODS.includes(value)) return value;
-  return null;
-}
+function mapApiBill(bill) {
+  const monthIdx = Math.max(0, Math.min(11, (Number(bill.bulan) || 1) - 1));
+  const method = bill.metodeBayar ? String(bill.metodeBayar).toLowerCase() : null;
+  const rawLogs = Array.isArray(bill.history)
+    ? bill.history
+    : Array.isArray(bill.log)
+      ? bill.log
+      : [];
 
-export function formatBill(bill) {
-  const status = bill.status
-    ? bill.status
-    : toFeStatus(bill.statusEnum || bill.status);
+  const history = rawLogs
+    .filter((entry) => LOG_ACTION_TO_TYPE[entry.aksi])
+    .map((entry) => ({
+      type: LOG_ACTION_TO_TYPE[entry.aksi],
+      method,
+      note: entry.aksi === 'TOLAK_BUKTI' ? entry.keterangan : '',
+      at: entry.createdAt,
+    }));
+
+  const dueDate = bill.jatuhTempo
+    ? String(bill.jatuhTempo).slice(0, 10)
+    : `${bill.tahun}-${String(bill.bulan || 1).padStart(2, '0')}-05`;
 
   return {
-    id: String(bill.billId ?? bill.id),
-    billId: bill.billId ?? bill.id,
-    tenantId: bill.tenantId ? String(bill.tenantId) : null,
-    room: bill.room || '',
-    name: bill.name || '',
-    month: bill.month,
-    year: bill.year,
-    amount: bill.amount,
-    dueDate: bill.dueDate,
-    status,
-    method: toFeMethod(bill.method),
-    proofs: bill.proofs || [],
-    paidAt: bill.paidAt,
-    verifiedAt: bill.verifiedAt,
-    note: bill.note || '',
-    qris: bill.qris || null,
-    history: Array.isArray(bill.history) ? bill.history : [],
-    receipt: bill.receipt || null,
+    id: bill.id,
+    kodeInvoice: bill.kodeInvoice,
+    tenantId: bill.penghuniId ?? bill.penghuni?.id ?? null,
+    tenantName: bill.penghuni?.nama || 'Penghuni',
+    tenantAvatar: bill.penghuni?.avatarUrl || DEFAULT_AVATAR,
+    room: bill.kamar?.nomorKamar || '-',
+    month: MONTH_NAMES[monthIdx],
+    year: bill.tahun,
+    amount: Number(bill.totalNominal) || 0,
+    dueDate,
+    status: DB_TO_FE_STATUS[bill.status] || BILL_STATUS.UNPAID,
+    method,
+    proofs: Array.isArray(bill.buktiBayarUrls) ? bill.buktiBayarUrls : [],
+    paidAt: bill.paidAt || null,
+    verifiedAt: bill.verifiedAt || null,
+    note: bill.catatanAdmin || '',
+    detailItem: bill.detailItem || [],
+    history,
+    receipt: bill.paidAt
+      ? {
+          date: formatReceiptDate(bill.paidAt),
+          reference: bill.kodeInvoice || `INV-${bill.id}`,
+          source: (bill.penghuni?.nama || 'Penghuni').toUpperCase(),
+          txType: 'Pembayaran sewa',
+          targetBank: 'KostKu',
+        }
+      : null,
   };
 }
 
-let billsCache = [];
-let billsLoadedAt = 0;
-const BILLS_CACHE_TTL = 5000;
-
-async function fetchBills({ force = false } = {}) {
-  if (force || Date.now() - billsLoadedAt > BILLS_CACHE_TTL) {
-    const data = await apiGet('/api/tagihan', { params: { limit: 100 } });
-    billsCache = data || [];
-    billsLoadedAt = Date.now();
-  }
-  return billsCache;
+export function setBillsCache(apiBills = []) {
+  billsCache = Array.isArray(apiBills) ? apiBills.map(mapApiBill) : [];
 }
 
-export async function getBills() {
-  const bills = await fetchBills();
-  return bills.map(formatBill);
+export function setOwnerPaymentInfoCache(info) {
+  if (!info) return;
+  OWNER_PAYMENT_INFO = {
+    ownerName: info.ownerName || OWNER_PAYMENT_INFO.ownerName,
+    bank: info.bank?.number ? info.bank : OWNER_PAYMENT_INFO.bank,
+    ewallets:
+      Array.isArray(info.ewallets) && info.ewallets.length > 0
+        ? info.ewallets
+        : OWNER_PAYMENT_INFO.ewallets,
+  };
 }
 
-export async function getBillById(billId) {
-  const bills = await getBills();
-  return bills.find((bill) => bill.id === String(billId)) ?? null;
+export function clearBillsCache() {
+  billsCache = [];
 }
 
-export async function getBillForTenant(tenantId) {
-  const bills = await getBills();
+export function canStartPayment(bill) {
   return (
-    bills
-      .filter((bill) => bill.tenantId === String(tenantId))
-      .sort((a, b) => String(b.dueDate).localeCompare(String(a.dueDate)))[0] ?? null
+    !!bill &&
+    [
+      BILL_STATUS.UNPAID,
+      BILL_STATUS.REJECTED,
+      BILL_STATUS.EXPIRED,
+      BILL_STATUS.PENDING_PAYMENT,
+    ].includes(bill.status)
   );
 }
 
-export async function submitPayment(billId, { method, proofs = [] }) {
-  const updated = await apiPost(`/api/tagihan/${billId}/payment`, {
-    method,
-    proofs,
-  });
-  billsLoadedAt = 0;
+export function getBills() {
+  return billsCache;
+}
+
+export function getBillById(billId) {
+  return billsCache.find((bill) => String(bill.id) === String(billId)) ?? null;
+}
+
+export function getBillForTenant(tenantId) {
+  return (
+    billsCache
+      .filter((bill) => String(bill.tenantId) === String(tenantId))
+      .sort((a, b) => b.dueDate.localeCompare(a.dueDate))[0] ?? null
+  );
+}
+
+export async function refreshBills() {
+  const res = await apiRequest('/api/tagihan?limit=100');
+  setBillsCache(res.data);
   emitDataChange();
-  return formatBill(updated);
+  return billsCache;
+}
+
+export async function submitPayment(billId, { method, files = [] }) {
+  if (!PAYMENT_METHODS.includes(method)) {
+    throw new Error('Metode pembayaran tidak valid.');
+  }
+
+  const formData = new FormData();
+  formData.append('method', method.toUpperCase());
+  for (const file of files) {
+    formData.append('proofs', file);
+  }
+
+  const res = await apiRequest(`/api/tagihan/${billId}/upload-bukti`, {
+    method: 'POST',
+    body: formData,
+    isFormData: true,
+  });
+
+  const updated = mapApiBill(res.data);
+  billsCache = billsCache.map((b) => (String(b.id) === String(updated.id) ? updated : b));
+  emitDataChange();
+  return updated;
 }
 
 export async function verifyPayment(billId, { approved, note = '' }) {
-  const updated = await apiPatch(`/api/tagihan/${billId}/verify`, {
-    approved,
-    note,
-  }, { admin: true });
-  billsLoadedAt = 0;
-  emitDataChange();
-  return formatBill(updated);
-}
+  const res = await apiRequest(`/api/tagihan/${billId}/verifikasi`, {
+    method: 'PATCH',
+    requireAdminKey: true,
+    body: {
+      keputusan: approved ? 'SETUJUI' : 'TOLAK',
+      catatan: approved ? '' : note || 'Bukti pembayaran tidak valid',
+    },
+  });
 
-export async function getPendingVerifications() {
-  const bills = await getBills();
-  return bills.filter((bill) => bill.status === BILL_STATUS.PENDING);
+  const updated = mapApiBill(res.data);
+  billsCache = billsCache.map((b) => (String(b.id) === String(updated.id) ? updated : b));
+  emitDataChange();
+  return updated;
 }
 
 export function getProofImageUrl(item) {
@@ -151,4 +226,23 @@ export function getProofImageUrl(item) {
   return firstProof.dataUrl || firstProof.url || firstProof.preview || null;
 }
 
-export { billsCache };
+export function getPendingVerifications() {
+  return billsCache.filter((bill) => bill.status === BILL_STATUS.PENDING);
+}
+
+export function withHistory(bill, entry) {
+  return [...(bill.history ?? []), { ...entry, at: new Date().toISOString() }];
+}
+
+export function updateBill(billId, changes) {
+  const existing = getBillById(billId);
+  if (!existing) throw new Error('Tagihan tidak ditemukan.');
+  const updated = { ...existing, ...changes };
+  billsCache = billsCache.map((b) => (String(b.id) === String(billId) ? updated : b));
+  emitDataChange();
+  return updated;
+}
+
+export async function resetDemoData() {
+  await refreshBills();
+}

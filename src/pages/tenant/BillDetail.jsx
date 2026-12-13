@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import StatusBadge from '../../components/common/StatusBadge';
 import useKostkuData from '../../hooks/useKostkuData';
@@ -9,12 +8,7 @@ import { formatDate, formatRupiah, parseDate } from '../../utils/format';
 export default function BillDetail() {
   useKostkuData();
   const user = getSession();
-  const [bill, setBill] = useState(null);
-
-  useEffect(() => {
-    getBillForTenant(user.id).then(setBill).catch(() => setBill(null));
-  }, [user.id]);
-
+  const bill = user ? getBillForTenant(user.id) : null;
   if (!bill) return <p>Belum ada tagihan untukmu.</p>;
   const canPay = canStartPayment(bill);
   const rows = [['Kamar', bill.room], ['Nominal', formatRupiah(bill.amount)], ['Jatuh tempo', formatDate(parseDate(bill.dueDate))]];

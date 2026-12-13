@@ -16,15 +16,18 @@ export default function ManageBills() {
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(() => localDateKey(new Date()));
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
 
   async function handleSubmit(event) {
     event.preventDefault();
     setError('');
+    setSuccess('');
     try {
       await addFinancialTransaction({ description, category, amount, type, date });
       setDescription('');
       setCategory('');
       setAmount('');
+      setSuccess('Transaksi berhasil disimpan ke database.');
     } catch (submitError) {
       setError(submitError.message || 'Gagal menyimpan transaksi.');
     }
@@ -60,6 +63,7 @@ export default function ManageBills() {
           </label>
         </div>
         {error && <div className="tenant-form-error" role="alert">{error}</div>}
+        {success && <div className="dashboard-success-banner" role="status">{success}</div>}
         <div className="tenant-form-actions">
           <Button type="submit" variant="primary">Simpan Transaksi</Button>
         </div>
