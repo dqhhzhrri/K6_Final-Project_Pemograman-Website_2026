@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import Button from '../../components/common/Button';
 import { BILL_STATUS } from '../../services/paymentService';
 import { createQrisPayment, getQrisStatus, simulateQrisPaid } from '../../services/qrisService';
@@ -48,13 +49,22 @@ function buildPattern(seedText) {
   return cells;
 }
 
-// TODO (BE): kalau gateway hanya kasih qrString, render pakai library QR
-// (mis. `npm i qrcode.react` -> <QRCodeSVG value={qris.qrString} />) di sini.
 function QrView({ qris }) {
   if (qris.qrImageUrl) {
     return <img className="qr-img" src={qris.qrImageUrl} alt="QRIS KostKu" />;
   }
-  const pattern = buildPattern(qris.qrString || qris.orderId);
+  if (qris.qrString) {
+    return (
+      <QRCodeSVG
+        value={qris.qrString}
+        size={210}
+        level="M"
+        includeMargin
+        aria-label="QRIS KostKu"
+      />
+    );
+  }
+  const pattern = buildPattern(qris.orderId || 'KOSTKU');
   return (
     <svg viewBox={`0 0 ${SIZE} ${SIZE}`} shapeRendering="crispEdges" role="img" aria-label="QR contoh">
       {pattern.map((c) => (
@@ -96,7 +106,10 @@ export default function PaymentQRIS({ bill, onPaid }) {
   }, [billId]);
 
   useEffect(() => {
-    start();
+    const timer = setTimeout(() => {
+      start();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [start]);
 
   // Hitung mundur + cek status ke BE secara berkala.
