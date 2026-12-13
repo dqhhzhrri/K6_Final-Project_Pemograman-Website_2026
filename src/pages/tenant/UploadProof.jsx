@@ -4,6 +4,7 @@ import { RiCloseLine, RiImageAddLine } from '@remixicon/react';
 import Button from '../../components/common/Button';
 import { getSession } from '../../services/authService';
 import {
+  BILL_STATUS,
   METHOD_LABELS,
   PAYMENT_METHODS,
   canStartPayment,
@@ -97,6 +98,12 @@ export default function UploadProof() {
             ? 'Unggah foto bukti pembayaranmu agar bisa diverifikasi pemilik kos.'
             : 'Untuk pembayaran tunai, bukti opsional.'}
         </p>
+
+                {bill.status === BILL_STATUS.REJECTED && (
+          <div className="form-error" role="alert">
+            Pembayaran sebelumnya ditolak{bill.note ? `: ${bill.note}` : ''}. Unggah bukti yang baru.
+          </div>
+        )}
 
         <div className="upload-summary">
           <div className="info-row">
