@@ -4,6 +4,7 @@ import {
   getBills,
   patchVerifyBill,
   postBill,
+  postGenerateMonthlyBills,
   putBill,
   removeBill,
 } from '../controllers/billController.js';
@@ -19,6 +20,7 @@ router.use(authMiddleware);
 
 router.get('/', getBills); // admin: semua, penghuni: miliknya (dibatasi di service)
 router.post('/', requireRole('ADMIN'), postBill);
+router.post('/generate-bulanan', requireRole('ADMIN'), postGenerateMonthlyBills);
 
 router.get('/:id', getBillDetail);
 router.put('/:id', requireRole('ADMIN'), putBill);

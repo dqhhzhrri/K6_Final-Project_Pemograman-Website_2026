@@ -23,6 +23,12 @@ export async function getProfile(userId) {
 export async function updateProfile(userId, { nama, noHp, noKtp, currentPassword, newPassword }) {
   const existing = await prisma.user.findUnique({ where: { id: userId } });
   if (!existing) throw new HttpError(404, 'Profil pengguna tidak ditemukan.');
+  if (existing.role !== 'ADMIN') {
+    throw new HttpError(
+      403,
+      'Penghuni hanya diperbolehkan mengganti foto profil. Untuk perubahan data diri, hubungi pemilik kos.'
+    );
+  }
 
   const data = {};
   if (nama !== undefined) {

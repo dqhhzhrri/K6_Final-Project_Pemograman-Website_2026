@@ -59,6 +59,7 @@ const LOG_ACTION_TO_TYPE = {
 };
 
 let billsCache = [];
+let paymentMethodsCache = [];
 
 function formatReceiptDate(isoValue) {
   if (!isoValue) return 'Tanggal tidak tersedia';
@@ -112,6 +113,7 @@ function mapApiBill(bill) {
     note: bill.catatanAdmin || '',
     detailItem: bill.detailItem || [],
     history,
+    logs: rawLogs,
     receipt: bill.paidAt
       ? {
           date: formatReceiptDate(bill.paidAt),
@@ -131,13 +133,59 @@ export function setBillsCache(apiBills = []) {
 export function setOwnerPaymentInfoCache(info) {
   if (!info) return;
   OWNER_PAYMENT_INFO = {
-    ownerName: info.ownerName || OWNER_PAYMENT_INFO.ownerName,
-    bank: info.bank?.number ? info.bank : OWNER_PAYMENT_INFO.bank,
+    ownerName: info.ownerName || info.namaPemilik || OWNER_PAYMENT_INFO.ownerName,
+    bank: info.bank?.number
+      ? info.bank
+      : info.transfer?.noRekening
+        ? {
+            name: info.transfer.bank || 'BCA',
+            number: info.transfer.noRekening,
+            holder: info.transfer.atasNama || info.namaPemilik || 'Pemilik Kos',
+          }
+        : OWNER_PAYMENT_INFO.bank,
     ewallets:
       Array.isArray(info.ewallets) && info.ewallets.length > 0
         ? info.ewallets
-        : OWNER_PAYMENT_INFO.ewallets,
+        : info.ewallet?.nomor
+          ? [{ name: info.ewallet.provider || 'DANA', number: info.ewallet.nomor }]
+          : OWNER_PAYMENT_INFO.ewallets,
   };
+}
+
+export function setPaymentMethodsCache(methods = []) {
+  paymentMethodsCache = Array.isArray(methods) ? methods : [];
+}
+
+export function getPaymentMethodsCatalog() {
+  return paymentMethodsCache;
+}
+
+export async function fetchPaymentMethodsCatalog(signal) {
+  const res = await apiRequest('/api/payment-methods', { signal });
+  if (res.data?.methods) setPaymentMethodsCache(res.data.methods);
+  if (res.data?.ownerPaymentInfo) setOwnerPaymentInfoCache(res.data.ownerPaymentInfo);
+  emitDataChange();
+  return res.data;
+}
+
+export async function fetchBillsPage(params = {}, signal) {
+  const qs = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && String(value).trim() !== '') {
+      qs.set(key, String(value).trim());
+    }
+  });
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  const res = await apiRequest(`/api/tagihan${suffix}`, { signal });
+  return {
+    items: Array.isArray(res.data) ? res.data.map(mapApiBill) : [],
+    meta: res.meta || { page: 1, limit: 10, total: 0, totalPages: 1 },
+  };
+}
+
+export async function fetchBillById(billId, signal) {
+  const res = await apiRequest(`/api/tagihan/${billId}`, { signal });
+  return mapApiBill(res.data);
 }
 
 export function clearBillsCache() {
@@ -186,13 +234,16 @@ export async function refreshBills() {
   return billsCache;
 }
 
-export async function submitPayment(billId, { method, files = [] }) {
+export async function submitPayment(billId, { method, files = [], nominalBayar }) {
   if (!PAYMENT_METHODS.includes(method)) {
     throw new Error('Metode pembayaran tidak valid.');
   }
 
   const formData = new FormData();
   formData.append('method', method.toUpperCase());
+  if (nominalBayar !== undefined && nominalBayar !== null && String(nominalBayar).trim() !== '') {
+    formData.append('nominalBayar', String(nominalBayar).trim());
+  }
   for (const file of files) {
     formData.append('proofs', file);
   }
@@ -207,6 +258,36 @@ export async function submitPayment(billId, { method, files = [] }) {
   billsCache = billsCache.map((b) => (String(b.id) === String(updated.id) ? updated : b));
   emitDataChange();
   return updated;
+}
+
+export async function createBill({ kamarId, nomorKamar, bulan, tahun, jatuhTempo, detailItem }) {
+  const res = await apiRequest('/api/tagihan', {
+    method: 'POST',
+    body: {
+      ...(kamarId ? { kamarId: Number(kamarId) } : {}),
+      ...(nomorKamar ? { nomorKamar } : {}),
+      bulan: Number(bulan),
+      tahun: Number(tahun),
+      ...(jatuhTempo ? { jatuhTempo } : {}),
+      ...(Array.isArray(detailItem) && detailItem.length > 0 ? { detailItem } : {}),
+    },
+  });
+  const created = mapApiBill(res.data);
+  billsCache = [created, ...billsCache.filter((b) => String(b.id) !== String(created.id))];
+  emitDataChange();
+  return created;
+}
+
+export async function generateMonthlyBills({ bulan, tahun }) {
+  const res = await apiRequest('/api/tagihan/generate-bulanan', {
+    method: 'POST',
+    body: {
+      bulan: Number(bulan),
+      tahun: Number(tahun),
+    },
+  });
+  await refreshBills();
+  return res;
 }
 
 export async function verifyPayment(billId, { approved, note = '' }) {

@@ -7,6 +7,7 @@ import {
   uploadMyProfilePhoto,
 } from '../controllers/profileController.js';
 import { authMiddleware } from '../middlewares/authMiddleware.js';
+import { requireRole } from '../middlewares/roleMiddleware.js';
 
 const router = Router();
 const upload = multer({
@@ -17,7 +18,8 @@ const upload = multer({
 router.use(authMiddleware);
 
 router.get('/', getMyProfile);
-router.patch('/', patchMyProfile);
+// Penghuni (PENGHUNI) hanya boleh mengganti/menghapus foto profil; ubah data diri hanya oleh Pemilik (ADMIN)
+router.patch('/', requireRole('ADMIN'), patchMyProfile);
 router.post('/photo', upload.single('photo'), uploadMyProfilePhoto);
 router.delete('/photo', deleteMyProfilePhoto);
 

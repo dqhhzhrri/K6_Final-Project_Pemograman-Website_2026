@@ -7,6 +7,7 @@ export function notFoundHandler(_req, res) {
   });
 }
 
+// eslint-disable-next-line no-unused-vars
 export function errorHandler(err, _req, res, _next) {
   if (err instanceof HttpError) {
     return res.status(err.statusCode).json({
@@ -36,6 +37,12 @@ export function errorHandler(err, _req, res, _next) {
     return res.status(409).json({
       success: false,
       message: `Data sudah terdaftar (${fields}).`,
+    });
+  }
+  if (err?.code === 'P2034') {
+    return res.status(409).json({
+      success: false,
+      message: 'Terjadi konflik pemrosesan bersamaan. Silakan muat ulang data lalu coba lagi.',
     });
   }
   if (err?.code === 'P2025') {

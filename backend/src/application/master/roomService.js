@@ -224,10 +224,14 @@ export async function updateRoom(id, { nomorKamar, hargaDasar, kapasitas, catata
   }
   if (kapasitas !== undefined) {
     const cap = Number(kapasitas);
-    if (!Number.isInteger(cap) || cap < existing.terisi) {
+    const activeOccupantCount = await prisma.user.count({
+      where: { role: 'PENGHUNI', kamar: { id: roomId } },
+    });
+    const minCapacity = Math.max(1, existing.terisi, activeOccupantCount);
+    if (!Number.isInteger(cap) || cap < minCapacity) {
       throw new HttpError(
-        400,
-        `Kapasitas tidak boleh lebih kecil dari jumlah terisi saat ini (${existing.terisi}).`
+        409,
+        `Kapasitas tidak boleh lebih kecil dari jumlah penghuni aktif saat ini (${minCapacity}).`
       );
     }
     data.kapasitas = cap;

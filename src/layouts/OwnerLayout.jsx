@@ -125,6 +125,11 @@ export default function OwnerLayout() {
                   <div>
                     <div className="profile-popup-welcome">Selamat datang</div>
                     <div className="profile-popup-name">{userName}</div>
+                    {session?.email && (
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        {session.email}
+                      </div>
+                    )}
                   </div>
                 </div>
 

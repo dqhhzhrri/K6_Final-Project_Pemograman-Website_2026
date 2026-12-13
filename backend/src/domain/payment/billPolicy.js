@@ -55,7 +55,7 @@ export function assertTransition(from, to) {
   }
 }
 
-/** ATURAN BISNIS 1 & 2 — hanya MENUNGGU_VERIFIKASI yang boleh diverifikasi; anti double-approve. */
+/** ATURAN BISNIS 1 & 2 — hanya MENUNGGU_VERIFIKASI yang boleh diverifikasi; anti double-approve / conflict. */
 export function assertCanVerify(status) {
   switch (status) {
     case BILL_STATUS.MENUNGGU_VERIFIKASI:
@@ -69,22 +69,53 @@ export function assertCanVerify(status) {
       throw new HttpError(409, ALREADY_VERIFIED_MESSAGE);
     case BILL_STATUS.DITOLAK:
       throw new HttpError(
-        400,
-        'Tagihan berstatus ditolak. Menunggu penghuni mengunggah ulang bukti pembayaran.'
+        409,
+        'Tagihan sudah berstatus ditolak. Menunggu penghuni mengunggah ulang bukti pembayaran.'
       );
     default:
       throw new HttpError(400, `Status tagihan tidak dikenal: ${status}.`);
   }
 }
 
-/** ATURAN BISNIS 3 — batas kapasitas kamar untuk aktivasi sewa baru. */
-export function assertRoomHasCapacity(kamar) {
-  if (kamar.terisi >= kamar.kapasitas) {
+/** ATURAN BISNIS 3 — batas kapasitas kamar berdasarkan data tersimpan di database (Threshold / Quota Check). */
+export function assertRoomHasCapacity(kamar, activeOccupantCount = null) {
+  const occupied =
+    activeOccupantCount === null
+      ? Number(kamar.terisi ?? 0)
+      : Math.max(Number(kamar.terisi ?? 0), Number(activeOccupantCount));
+  const capacity = Number(kamar.kapasitas ?? 1);
+  if (occupied >= capacity) {
     throw new HttpError(
       409,
-      `Kamar ${kamar.nomorKamar} sudah penuh (terisi ${kamar.terisi}/${kamar.kapasitas}). Aktivasi sewa dibatalkan.`
+      `Kamar ${kamar.nomorKamar} sudah penuh / mencapai kapasitas maksimal (${occupied}/${capacity} penghuni). Permintaan ditolak.`
     );
   }
+}
+
+/** ATURAN BISNIS 4 — nominal pembayaran tidak boleh melebihi atau kurang dari sisa tagihan tersimpan di DB. */
+export function assertPaymentAmountWithinBill(nominalBayar, billTotalNominal) {
+  if (nominalBayar === undefined || nominalBayar === null || String(nominalBayar).trim() === '') {
+    return billTotalNominal;
+  }
+  const amount = Number(nominalBayar);
+  if (!Number.isInteger(amount) || amount <= 0) {
+    throw new HttpError(400, 'Nominal pembayaran harus berupa angka bulat positif.');
+  }
+  const formattedBill = new Intl.NumberFormat('id-ID').format(billTotalNominal);
+  const formattedPaid = new Intl.NumberFormat('id-ID').format(amount);
+  if (amount > billTotalNominal) {
+    throw new HttpError(
+      400,
+      `Nominal pembayaran (Rp ${formattedPaid}) tidak boleh melebihi sisa tagihan yang tersimpan di database (Rp ${formattedBill}).`
+    );
+  }
+  if (amount < billTotalNominal) {
+    throw new HttpError(
+      400,
+      `Nominal pembayaran (Rp ${formattedPaid}) kurang dari total tagihan yang tersimpan di database (Rp ${formattedBill}).`
+    );
+  }
+  return amount;
 }
 
 /** PUT / DELETE tagihan hanya boleh saat BELUM_BAYAR. LUNAS bersifat read-only. */

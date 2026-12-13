@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { RiBankLine, RiCashLine, RiQrCodeLine, RiWalletLine } from '@remixicon/react';
 import Button from '../../components/common/Button';
@@ -8,14 +8,26 @@ import PaymentTransfer from './PaymentTransfer';
 import PaymentEWallet from './PaymentEWallet';
 import { getSession } from '../../services/authService';
 import useKostkuData from '../../hooks/useKostkuData';
-import { canStartPayment, getBillForTenant } from '../../services/paymentService';
+import {
+  canStartPayment,
+  fetchPaymentMethodsCatalog,
+  getBillForTenant,
+  getPaymentMethodsCatalog,
+} from '../../services/paymentService';
 import { formatRupiah } from '../../utils/format';
 
-const METHODS = [
-  { id: 'qris', label: 'QRIS', desc: 'Scan QR lewat e-wallet atau m-banking, lalu unggah bukti pembayaran.', Icon: RiQrCodeLine },
-  { id: 'transfer', label: 'Transfer Bank', desc: 'Transfer ke rekening pemilik kos.', Icon: RiBankLine },
-  { id: 'ewallet', label: 'E-Wallet', desc: 'Bayar via DANA, OVO, atau GoPay.', Icon: RiWalletLine },
-  { id: 'cash', label: 'Cash', desc: 'Bayar tunai langsung ke pemilik kos.', Icon: RiCashLine },
+const METHOD_ICONS = {
+  qris: RiQrCodeLine,
+  transfer: RiBankLine,
+  ewallet: RiWalletLine,
+  cash: RiCashLine,
+};
+
+const FALLBACK_METHODS = [
+  { id: 'qris', label: 'QRIS', desc: 'Scan QR lewat e-wallet atau m-banking, lalu unggah bukti pembayaran.' },
+  { id: 'transfer', label: 'Transfer Bank', desc: 'Transfer ke rekening pemilik kos.' },
+  { id: 'ewallet', label: 'E-Wallet', desc: 'Bayar via DANA, OVO, atau GoPay.' },
+  { id: 'cash', label: 'Cash', desc: 'Bayar tunai langsung ke pemilik kos.' },
 ];
 
 export default function PaymentMethod() {
@@ -24,8 +36,29 @@ export default function PaymentMethod() {
   const user = getSession();
   const bill = getBillForTenant(user.id);
   const [method, setMethod] = useState(null);
+  const [catalog, setCatalog] = useState(() => getPaymentMethodsCatalog());
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchPaymentMethodsCatalog(controller.signal)
+      .then((data) => {
+        if (Array.isArray(data?.methods)) setCatalog(data.methods);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   if (!canStartPayment(bill)) return <Navigate to="/tenant/dashboard" replace />;
+
+  const methodOptions =
+    catalog.length > 0
+      ? catalog.map((m) => ({
+          id: m.value,
+          label: m.label,
+          desc: m.deskripsi,
+          Icon: METHOD_ICONS[m.value] || RiCashLine,
+        }))
+      : FALLBACK_METHODS.map((m) => ({ ...m, Icon: METHOD_ICONS[m.id] || RiCashLine }));
 
   return (
     <>
@@ -47,7 +80,7 @@ export default function PaymentMethod() {
           </div>
 
           <div className="pay-options">
-            {METHODS.map(({ id, label, desc, Icon }) => (
+            {methodOptions.map(({ id, label, desc, Icon }) => (
               <button
                 key={id}
                 type="button"

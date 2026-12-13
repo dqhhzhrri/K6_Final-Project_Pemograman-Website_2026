@@ -27,6 +27,8 @@ export default function ManageTenants() {
   );
 
   const [name, setName] = useState(editingTenant?.name || '');
+  const [email, setEmail] = useState(editingTenant?.email || '');
+  const [password, setPassword] = useState('');
   const [roomNumber, setRoomNumber] = useState(
     editingTenant
       ? String(editingTenant.roomId || '')
@@ -34,6 +36,12 @@ export default function ManageTenants() {
   );
   const [phone, setPhone] = useState(editingTenant?.phone || '');
   const [ktp, setKtp] = useState(editingTenant?.ktp || '');
+  const [durasiSewa, setDurasiSewa] = useState(
+    String(editingTenant?.durasiSewa ?? editingTenant?.rentInfo?.months ?? 1)
+  );
+  const [tanggalJatuhTempo, setTanggalJatuhTempo] = useState(
+    String(editingTenant?.tanggalJatuhTempo ?? editingTenant?.rentInfo?.dueDay ?? 5)
+  );
   const [avatar, setAvatar] = useState(editingTenant?.avatar || '');
   const [avatarFile, setAvatarFile] = useState(null);
   const [fileName, setFileName] = useState('');
@@ -63,6 +71,17 @@ export default function ManageTenants() {
 
     if (!name.trim()) {
       setError('Nama lengkap wajib diisi.');
+      return;
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError('Email penghuni wajib diisi dengan format yang valid (contoh: nama@kostku.id).');
+      return;
+    }
+
+    if (password && password.length < 6) {
+      setError('Kata sandi minimal 6 karakter.');
       return;
     }
 
@@ -100,17 +119,25 @@ export default function ManageTenants() {
         created = await updateTenant({
           tenantId: editingTenant.id,
           name,
+          email: cleanEmail,
+          password: password || undefined,
           roomId: roomNumber || null,
           phone,
           ktp: digitsKtp,
+          durasiSewa: Number(durasiSewa) || 1,
+          tanggalJatuhTempo: Number(tanggalJatuhTempo) || 5,
           avatarFile,
         });
       } else {
         created = await addTenant({
           name,
+          email: cleanEmail,
+          password: password || 'penghuni123',
           roomNumber: normalizedRoom,
           phone,
           ktp: digitsKtp,
+          durasiSewa: Number(durasiSewa) || 1,
+          tanggalJatuhTempo: Number(tanggalJatuhTempo) || 5,
           avatarFile,
         });
       }
@@ -149,7 +176,7 @@ export default function ManageTenants() {
       <div className="tenant-form-layout">
         <form className="kost-card tenant-form-card" onSubmit={handleSubmit} noValidate>
           <div className="tenant-form-grid">
-            <div className="k-field tenant-form-full">
+            <div className="k-field">
               <label htmlFor="tenant-name">Nama Lengkap</label>
               <input
                 id="tenant-name"
@@ -158,6 +185,18 @@ export default function ManageTenants() {
                 placeholder="Contoh: Budi Santoso"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+
+            <div className="k-field">
+              <label htmlFor="tenant-email">Email (untuk Login)</label>
+              <input
+                id="tenant-email"
+                type="email"
+                className="k-input"
+                placeholder="Contoh: budi@kostku.id"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
               />
             </div>
 
@@ -220,7 +259,7 @@ export default function ManageTenants() {
               />
             </div>
 
-            <div className="k-field tenant-form-full">
+            <div className="k-field">
               <label htmlFor="tenant-ktp">No KTP</label>
               <input
                 id="tenant-ktp"
@@ -233,6 +272,51 @@ export default function ManageTenants() {
                 onChange={(e) => setKtp(e.target.value.replace(/\D/g, ''))}
               />
               <span className="k-field-hint">{ktp.length}/16 digit</span>
+            </div>
+
+            <div className="k-field">
+              <label htmlFor="tenant-password">
+                {editingTenant ? 'Reset Kata Sandi (Opsional)' : 'Kata Sandi Awal (Opsional)'}
+              </label>
+              <input
+                id="tenant-password"
+                type="password"
+                className="k-input"
+                placeholder={
+                  editingTenant
+                    ? 'Kosongkan jika tidak mengubah sandi'
+                    : 'Kosongkan untuk default: penghuni123'
+                }
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <span className="k-field-hint">Minimal 6 karakter bila diisi.</span>
+            </div>
+
+            <div className="k-field">
+              <label htmlFor="tenant-duration">Durasi Sewa (Bulan)</label>
+              <input
+                id="tenant-duration"
+                type="number"
+                min="1"
+                max="36"
+                className="k-input"
+                value={durasiSewa}
+                onChange={(e) => setDurasiSewa(e.target.value)}
+              />
+            </div>
+
+            <div className="k-field">
+              <label htmlFor="tenant-due-day">Tanggal Jatuh Tempo (1–28)</label>
+              <input
+                id="tenant-due-day"
+                type="number"
+                min="1"
+                max="28"
+                className="k-input"
+                value={tanggalJatuhTempo}
+                onChange={(e) => setTanggalJatuhTempo(e.target.value)}
+              />
             </div>
 
             <div className="k-field tenant-form-full">
@@ -310,6 +394,7 @@ export default function ManageTenants() {
               <hr className="tenant-divider" />
               <div className="tenant-info">
                 <div className="tenant-name">{name.trim() || 'Nama Penghuni'}</div>
+                <div className="tenant-meta">{email.trim() || 'email@kostku.id'}</div>
                 <div className="tenant-meta">
                   {previewRoomCode ? `Kamar ${previewRoomCode}` : 'Kamar -'}
                 </div>
