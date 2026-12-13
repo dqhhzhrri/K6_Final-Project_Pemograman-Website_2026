@@ -63,7 +63,7 @@ function formatRoom(room, viewer = null) {
   };
 }
 
-export async function listRooms(viewer, { search = '', status = '' } = {}) {
+export async function listRooms(viewer, { search = '', status = '', page: reqPage = 1, limit: reqLimit = 50 } = {}) {
   const isAdmin = viewer?.role === 'ADMIN';
   const where = {};
   if (search) {
@@ -82,38 +82,52 @@ export async function listRooms(viewer, { search = '', status = '' } = {}) {
     where.terisi = 0;
   }
 
-  const rooms = await prisma.kamar.findMany({
-    where,
-    orderBy: { nomorKamar: 'asc' },
-    include: {
-      fasilitas: { include: { fasilitas: true } },
-      penghuni: {
-        select: {
-          id: true,
-          nama: true,
-          email: true,
-          noHp: true,
-          avatarUrl: true,
-          tanggalMasuk: true,
-          durasiSewa: true,
-          tanggalJatuhTempo: true,
-        },
-      },
-      tagihan: {
-        orderBy: [{ tahun: 'desc' }, { bulan: 'desc' }],
-        take: 1,
-        select: {
-          id: true,
-          kodeInvoice: true,
-          bulanLabel: true,
-          totalNominal: true,
-          status: true,
-        },
-      },
-    },
-  });
+  const page = Math.max(1, Number(reqPage ?? 1) || 1);
+  const limit = Math.min(100, Math.max(1, Number(reqLimit ?? 50) || 50));
 
-  return rooms.map((room) => formatRoom(room, viewer));
+  const [rooms, total] = await Promise.all([
+    prisma.kamar.findMany({
+      where,
+      orderBy: { nomorKamar: 'asc' },
+      skip: (page - 1) * limit,
+      take: limit,
+      include: {
+        fasilitas: { include: { fasilitas: true } },
+        penghuni: {
+          select: {
+            id: true,
+            nama: true,
+            email: true,
+            noHp: true,
+            avatarUrl: true,
+            tanggalMasuk: true,
+            durasiSewa: true,
+            tanggalJatuhTempo: true,
+          },
+        },
+        tagihan: {
+          orderBy: [{ tahun: 'desc' }, { bulan: 'desc' }],
+          take: 1,
+          select: {
+            id: true,
+            kodeInvoice: true,
+            bulanLabel: true,
+            totalNominal: true,
+            status: true,
+          },
+        },
+      },
+    }),
+    prisma.kamar.count({ where }),
+  ]);
+
+  return {
+    data: rooms.map((room) => formatRoom(room, viewer)),
+    total,
+    page,
+    limit,
+    totalPages: Math.ceil(total / limit),
+  };
 }
 
 export async function getRoomById(viewer, id) {

@@ -18,12 +18,16 @@ export default function UploadProof() {
   const [params] = useSearchParams();
   const method = params.get('metode');
   const user = getSession();
-  const bill = getBillForTenant(user.id);
+  const [bill, setBill] = useState(null);
 
   const [files, setFiles] = useState([]); 
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const filesRef = useRef(files);
+
+  useEffect(() => {
+    getBillForTenant(user.id).then(setBill).catch(() => setBill(null));
+  }, [user.id]);
 
   useEffect(() => {
     filesRef.current = files;
@@ -32,7 +36,7 @@ export default function UploadProof() {
   useEffect(() => () => filesRef.current.forEach((f) => URL.revokeObjectURL(f.url)), []);
 
   if (method === 'qris') return <Navigate to="/tenant/pembayaran" replace />;
-  if (!canStartPayment(bill) || !MANUAL_PAYMENT_METHODS.includes(method)) {
+  if (!bill || !canStartPayment(bill) || !MANUAL_PAYMENT_METHODS.includes(method)) {
     return <Navigate to="/tenant/dashboard" replace />;
   }
 
@@ -75,7 +79,7 @@ export default function UploadProof() {
     setError('');
     try {
       const proofs = await Promise.all(files.map((f) => compressImage(f.file)));
-      submitPayment(bill.id, { method, proofs });
+      await submitPayment(bill.id, { method, proofs });
       navigate('/tenant/dashboard', { replace: true });
     } catch {
       setError('Gagal mengirim bukti. Coba lagi atau gunakan gambar lain.');

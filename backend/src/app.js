@@ -1,4 +1,4 @@
-import express from 'express';
+﻿import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import authRoutes from './presentation/routes/authRoutes.js';
@@ -7,6 +7,9 @@ import roomRoutes from './presentation/routes/roomRoutes.js';
 import facilityRoutes from './presentation/routes/facilityRoutes.js';
 import tenantRoutes from './presentation/routes/tenantRoutes.js';
 import complaintRoutes from './presentation/routes/complaintRoutes.js';
+import billRoutes from './presentation/routes/billRoutes.js';
+import notificationRoutes from './presentation/routes/notificationRoutes.js';
+import demoResetRoutes from './presentation/routes/demoResetRoutes.js';
 import {
   dashboardRouter,
   reportRouter,
@@ -36,7 +39,6 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
-// === Routes Backend Dev 1 (Identitas, Master Data, Komplain, Dashboard & Laporan) ===
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/kamar', roomRoutes);
@@ -46,11 +48,9 @@ app.use('/api/komplain', complaintRoutes);
 app.use('/api/dashboard', dashboardRouter);
 app.use('/api/laporan', reportRouter);
 app.use('/api/transaksi', transactionRouter);
-
-// === Slot Routes Backend Dev 2 (akan dipasang saat merge branch be/payment-transfer-notif) ===
-// app.use('/api/tagihan', billRoutes);
-// app.use('/api/payment-methods', transferRoutes);
-// app.use('/api/notifikasi', notificationRoutes);
+app.use('/api/tagihan', billRoutes);
+app.use('/api/notifikasi', notificationRoutes);
+app.use('/api/master', demoResetRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

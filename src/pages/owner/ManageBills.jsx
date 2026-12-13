@@ -17,11 +17,11 @@ export default function ManageBills() {
   const [date, setDate] = useState(() => localDateKey(new Date()));
   const [error, setError] = useState('');
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     setError('');
     try {
-      addFinancialTransaction({ description, category, amount, type, date });
+      await addFinancialTransaction({ description, category, amount, type, date });
       setDescription('');
       setCategory('');
       setAmount('');
