@@ -18,12 +18,12 @@ export const getTenant = asyncHandler(async (req, res) => {
 });
 
 export const postTenant = asyncHandler(async (req, res) => {
-  const data = await createTenant(req.body || {}, req.user?.id);
+  const data = await createTenant(req.body || {}, req.user?.id, req.file);
   return sendSuccess(res, { statusCode: 201, message: 'Penghuni berhasil ditambahkan.', data });
 });
 
 export const putTenant = asyncHandler(async (req, res) => {
-  const data = await updateTenant(req.params.id, req.body || {});
+  const data = await updateTenant(req.params.id, req.body || {}, req.file);
   return sendSuccess(res, { message: 'Data penghuni berhasil diperbarui.', data });
 });
 
