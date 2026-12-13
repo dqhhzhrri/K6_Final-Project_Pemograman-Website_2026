@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { RiArrowLeftLine, RiUpload2Line } from '@remixicon/react';
 import Button from '../../components/common/Button';
 import {
@@ -8,25 +8,39 @@ import {
   getRooms,
   normalizeRoomCode,
   readAvatarFile,
+  updateTenant,
 } from '../../services/tenantService';
 import { syncDataForRole } from '../../services/syncService';
 import useKostkuData from '../../hooks/useKostkuData';
 
 export default function ManageTenants() {
   useKostkuData();
+  const location = useLocation();
   const navigate = useNavigate();
+  const editingTenant = location.state?.editTenant || null;
   const rooms = getRooms();
   const emptyRooms = rooms.filter((r) => r.status === 'Kosong');
+  const availableRooms = rooms.filter(
+    (room) =>
+      room.status === 'Kosong' ||
+      String(room.dbId) === String(editingTenant?.roomId)
+  );
 
-  const [name, setName] = useState('');
-  const [roomNumber, setRoomNumber] = useState(emptyRooms[0]?.id || '');
-  const [phone, setPhone] = useState('');
-  const [ktp, setKtp] = useState('');
-  const [avatar, setAvatar] = useState('');
+  const [name, setName] = useState(editingTenant?.name || '');
+  const [roomNumber, setRoomNumber] = useState(
+    editingTenant
+      ? String(editingTenant.roomId || '')
+      : emptyRooms[0]?.id || ''
+  );
+  const [phone, setPhone] = useState(editingTenant?.phone || '');
+  const [ktp, setKtp] = useState(editingTenant?.ktp || '');
+  const [avatar, setAvatar] = useState(editingTenant?.avatar || '');
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState('');
 
-  const previewRoomCode = normalizeRoomCode(roomNumber);
+  const previewRoomCode = editingTenant
+    ? rooms.find((room) => String(room.dbId) === roomNumber)?.id || ''
+    : normalizeRoomCode(roomNumber);
 
   async function handleFileChange(e) {
     const file = e.target.files?.[0];
@@ -51,17 +65,19 @@ export default function ManageTenants() {
     }
 
     const normalizedRoom = normalizeRoomCode(roomNumber);
-    if (!normalizedRoom) {
+    if (!editingTenant && !normalizedRoom) {
       setError('Nomor kamar wajib diisi.');
       return;
     }
 
-    const occupied = rooms.find(
-      (r) => r.id === normalizedRoom && r.status === 'Terisi'
-    );
-    if (occupied) {
-      setError(`Kamar ${occupied.id} sudah terisi oleh ${occupied.tenant}.`);
-      return;
+    if (!editingTenant) {
+      const occupied = rooms.find(
+        (r) => r.id === normalizedRoom && r.status === 'Terisi'
+      );
+      if (occupied) {
+        setError(`Kamar ${occupied.id} sudah terisi oleh ${occupied.tenant}.`);
+        return;
+      }
     }
 
     const digitsPhone = phone.replace(/\D/g, '');
@@ -71,35 +87,52 @@ export default function ManageTenants() {
     }
 
     const digitsKtp = ktp.replace(/\D/g, '');
-    if (digitsKtp.length !== 16) {
+    if ((!editingTenant || digitsKtp) && digitsKtp.length !== 16) {
       setError('Nomor KTP harus terdiri dari 16 digit angka.');
       return;
     }
 
     let created;
     try {
-      created = await addTenant({
-        name,
-        roomNumber: normalizedRoom,
-        phone,
-        ktp: digitsKtp,
-        avatar,
-      });
+      if (editingTenant) {
+        created = await updateTenant({
+          tenantId: editingTenant.id,
+          name,
+          roomId: roomNumber || null,
+          phone,
+          ktp: digitsKtp,
+        });
+      } else {
+        created = await addTenant({
+          name,
+          roomNumber: normalizedRoom,
+          phone,
+          ktp: digitsKtp,
+          avatar,
+        });
+      }
       await syncDataForRole('owner').catch(() => {});
     } catch (submitError) {
-      setError(submitError.message || 'Gagal menambahkan penghuni.');
+      setError(
+        submitError.message ||
+          `Gagal ${editingTenant ? 'memperbarui' : 'menambahkan'} penghuni.`
+      );
       return;
     }
 
     navigate('/owner/dashboard', {
-      state: { addedTenant: created.name, addedRoom: created.room },
+      state: editingTenant
+        ? { updatedTenant: created?.name || name.trim() }
+        : { addedTenant: created.name, addedRoom: created.room },
     });
   }
 
   return (
     <div>
       <div className="tenant-form-header">
-        <h1 className="page-title">Tambah Penghuni</h1>
+        <h1 className="page-title">
+          {editingTenant ? 'Update Data Penghuni' : 'Tambah Penghuni'}
+        </h1>
         <Button
           variant="outline"
           size="sm"
@@ -127,30 +160,48 @@ export default function ManageTenants() {
 
             <div className="k-field">
               <label htmlFor="tenant-room">No Kamar</label>
-              <input
-                id="tenant-room"
-                type="text"
-                className="k-input"
-                placeholder="Contoh: C atau F"
-                value={roomNumber}
-                onChange={(e) => setRoomNumber(e.target.value)}
-              />
-              {emptyRooms.length > 0 && (
-                <div className="room-quick-chips">
-                  <span className="k-field-hint">Kosong:</span>
-                  {emptyRooms.map((r) => (
-                    <button
-                      key={r.id}
-                      type="button"
-                      className={`room-chip-btn ${
-                        previewRoomCode === r.id ? 'active' : ''
-                      }`}
-                      onClick={() => setRoomNumber(r.id)}
-                    >
-                      Kamar {r.id}
-                    </button>
+              {editingTenant ? (
+                <select
+                  id="tenant-room"
+                  className="k-input"
+                  value={roomNumber}
+                  onChange={(e) => setRoomNumber(e.target.value)}
+                >
+                  <option value="">Belum ditentukan</option>
+                  {availableRooms.map((room) => (
+                    <option key={room.dbId} value={room.dbId}>
+                      Kamar {room.id}
+                    </option>
                   ))}
-                </div>
+                </select>
+              ) : (
+                <>
+                  <input
+                    id="tenant-room"
+                    type="text"
+                    className="k-input"
+                    placeholder="Contoh: C atau F"
+                    value={roomNumber}
+                    onChange={(e) => setRoomNumber(e.target.value)}
+                  />
+                  {emptyRooms.length > 0 && (
+                    <div className="room-quick-chips">
+                      <span className="k-field-hint">Kosong:</span>
+                      {emptyRooms.map((r) => (
+                        <button
+                          key={r.id}
+                          type="button"
+                          className={`room-chip-btn ${
+                            previewRoomCode === r.id ? 'active' : ''
+                          }`}
+                          onClick={() => setRoomNumber(r.id)}
+                        >
+                          Kamar {r.id}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
               )}
             </div>
 
@@ -181,47 +232,49 @@ export default function ManageTenants() {
               <span className="k-field-hint">{ktp.length}/16 digit</span>
             </div>
 
-            <div className="k-field tenant-form-full">
-              <label htmlFor="tenant-avatar">Foto Wajah</label>
-              <div className="photo-upload-box">
-                <img
-                  src={avatar || DEFAULT_AVATAR}
-                  alt="Preview wajah penghuni"
-                  className="photo-upload-preview"
-                />
-                <div className="photo-upload-info">
-                  <div className="photo-upload-actions">
-                    <label htmlFor="tenant-avatar" className="quick-pill-btn">
-                      <RiUpload2Line size={15} />
-                      {avatar ? 'Ganti Foto' : 'Pilih Foto Wajah'}
-                    </label>
-                    {avatar && (
-                      <button
-                        type="button"
-                        className="summary-detail-btn"
-                        style={{ marginTop: 0 }}
-                        onClick={() => {
-                          setAvatar('');
-                          setFileName('');
-                        }}
-                      >
-                        Hapus
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    id="tenant-avatar"
-                    type="file"
-                    accept="image/*"
-                    className="photo-file-input"
-                    onChange={handleFileChange}
+            {!editingTenant && (
+              <div className="k-field tenant-form-full">
+                <label htmlFor="tenant-avatar">Foto Wajah</label>
+                <div className="photo-upload-box">
+                  <img
+                    src={avatar || DEFAULT_AVATAR}
+                    alt="Preview wajah penghuni"
+                    className="photo-upload-preview"
                   />
-                  <span className="k-field-hint">
-                    {fileName || 'Format JPG, PNG, atau WEBP (maks. 5 MB)'}
-                  </span>
+                  <div className="photo-upload-info">
+                    <div className="photo-upload-actions">
+                      <label htmlFor="tenant-avatar" className="quick-pill-btn">
+                        <RiUpload2Line size={15} />
+                        {avatar ? 'Ganti Foto' : 'Pilih Foto Wajah'}
+                      </label>
+                      {avatar && (
+                        <button
+                          type="button"
+                          className="summary-detail-btn"
+                          style={{ marginTop: 0 }}
+                          onClick={() => {
+                            setAvatar('');
+                            setFileName('');
+                          }}
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      id="tenant-avatar"
+                      type="file"
+                      accept="image/*"
+                      className="photo-file-input"
+                      onChange={handleFileChange}
+                    />
+                    <span className="k-field-hint">
+                      {fileName || 'Format JPG, PNG, atau WEBP (maks. 5 MB)'}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
 
           {error && (
@@ -238,7 +291,7 @@ export default function ManageTenants() {
               Batal
             </Button>
             <Button type="submit" variant="primary">
-              Simpan Penghuni
+              {editingTenant ? 'Simpan Perubahan' : 'Simpan Penghuni'}
             </Button>
           </div>
         </form>

@@ -9,6 +9,8 @@ function formatRupiah(amount) {
 export default function DashboardDetailModal({
   selection,
   onClose,
+  onEditRoom,
+  onEditTenant,
   onDeleteRoom,
   onDeleteTenant,
 }) {
@@ -24,6 +26,14 @@ export default function DashboardDetailModal({
       onDeleteRoom(item);
     } else {
       onDeleteTenant(item);
+    }
+  }
+
+  function handleEdit() {
+    if (isRoom) {
+      onEditRoom(item);
+    } else {
+      onEditTenant(item);
     }
   }
 
@@ -157,14 +167,23 @@ export default function DashboardDetailModal({
           </div>
         ) : (
           <div className="detail-modal-footer">
-            <button
-              type="button"
-              className="detail-delete-btn"
-              onClick={() => setConfirming(true)}
-            >
-              <RiDeleteBinLine size={15} />
-              {isRoom ? 'Hapus Kamar' : 'Hapus Penghuni'}
-            </button>
+            <div className="detail-modal-actions">
+              <button
+                type="button"
+                className="detail-update-btn"
+                onClick={handleEdit}
+              >
+                Update Data
+              </button>
+              <button
+                type="button"
+                className="detail-delete-btn"
+                onClick={() => setConfirming(true)}
+              >
+                <RiDeleteBinLine size={15} />
+                {isRoom ? 'Hapus Kamar' : 'Hapus Penghuni'}
+              </button>
+            </div>
 
             <Button variant="outline" size="sm" onClick={onClose}>
               Tutup
