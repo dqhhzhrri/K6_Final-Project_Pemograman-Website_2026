@@ -1,27 +1,28 @@
+import { apiDelete, apiPost } from './apiClient.js';
 import { emitDataChange } from './dataChangeService.js';
-
-const PHOTO_PREFIX = 'kostku_profile_photo_';
 export const PROFILE_PHOTO_EVENT = 'kostku:profile-photo';
 
-export function getProfilePhoto(userId) {
-  try {
-    return localStorage.getItem(PHOTO_PREFIX + userId) || null;
-  } catch {
-    return null;
-  }
+export async function uploadProfilePhoto(dataUrl) {
+  const blob = await fetch(dataUrl).then((response) => response.blob());
+  const formData = new FormData();
+  formData.append('photo', blob, 'profile.jpg');
+
+  const user = await apiPost('/api/profile/photo', formData);
+  notify(user.id, user.avatarUrl);
+  return user.avatarUrl;
 }
 
-export function setProfilePhoto(userId, dataUrl) {
-  localStorage.setItem(PHOTO_PREFIX + userId, dataUrl);
-  notify();
+export async function removeProfilePhoto(userId) {
+  const user = await apiDelete('/api/profile/photo');
+  notify(user.id ?? userId, user.avatarUrl);
+  return user.avatarUrl;
 }
 
-export function removeProfilePhoto(userId) {
-  localStorage.removeItem(PHOTO_PREFIX + userId);
-  notify();
-}
-
-function notify() {
-  window.dispatchEvent(new Event(PROFILE_PHOTO_EVENT));
-  emitDataChange(); 
+function notify(userId, avatarUrl) {
+  window.dispatchEvent(
+    new CustomEvent(PROFILE_PHOTO_EVENT, {
+      detail: { userId: String(userId), avatarUrl: avatarUrl || null },
+    })
+  );
+  emitDataChange();
 }

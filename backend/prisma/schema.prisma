@@ -64,6 +64,7 @@ model User {
   tagihan             Tagihan[]
   komplain            Komplain[]
   logAksi             LogTagihan[]
+  notificationReads   NotificationRead[]
 
   createdAt           DateTime   @default(now())
   updatedAt           DateTime   @updatedAt
@@ -200,4 +201,15 @@ model TransaksiKeuangan {
 
   @@index([tanggal])
   @@index([jenis])
+}
+
+model NotificationRead {
+  id             Int      @id @default(autoincrement())
+  userId         Int
+  notificationId String
+  readAt         DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, notificationId])
+  @@index([userId])
 }

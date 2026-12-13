@@ -1,4 +1,5 @@
 import { prisma } from '../../infrastructure/database/prisma.js';
+import { HttpError } from '../../presentation/utils/httpError.js';
 
 const PAYMENT_METHOD_LABELS = {
   TRANSFER: 'Transfer',
@@ -139,5 +140,39 @@ export async function listTenantNotifications(user) {
     });
   });
 
-  return items;
+  const readNotifications = items.length
+    ? await prisma.notificationRead.findMany({
+        where: {
+          userId: user.id,
+          notificationId: { in: items.map((item) => item.id) },
+        },
+        select: { notificationId: true },
+      })
+    : [];
+  const readIds = new Set(readNotifications.map((item) => item.notificationId));
+
+  return items.map((item) => ({ ...item, read: readIds.has(item.id) }));
+}
+
+export async function markTenantNotificationRead(user, notificationId) {
+  const id = String(notificationId || '').trim();
+  if (!id || id.length > 255) {
+    throw new HttpError(400, 'ID notifikasi tidak valid.');
+  }
+
+  await prisma.notificationRead.upsert({
+    where: {
+      userId_notificationId: {
+        userId: user.id,
+        notificationId: id,
+      },
+    },
+    update: {},
+    create: {
+      userId: user.id,
+      notificationId: id,
+    },
+  });
+
+  return { notificationId: id, read: true };
 }

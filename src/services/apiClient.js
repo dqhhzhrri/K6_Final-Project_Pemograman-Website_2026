@@ -65,10 +65,18 @@ export const apiGet = (path, options = {}) =>
   request(path, { method: 'GET', ...options });
 
 export const apiPost = (path, body, options = {}) =>
-  request(path, { method: 'POST', body: JSON.stringify(body), ...options });
+  request(path, {
+    method: 'POST',
+    body: body instanceof FormData ? body : JSON.stringify(body),
+    ...options,
+  });
 
 export const apiPatch = (path, body, options = {}) =>
-  request(path, { method: 'PATCH', body: JSON.stringify(body), ...options });
+  request(path, {
+    method: 'PATCH',
+    body: body instanceof FormData ? body : JSON.stringify(body),
+    ...options,
+  });
 
 export const apiDelete = (path, options = {}) =>
   request(path, { method: 'DELETE', ...options });
