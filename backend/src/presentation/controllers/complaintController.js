@@ -8,7 +8,8 @@ import { asyncHandler, sendSuccess } from '../utils/response.js';
 
 export const getComplaints = asyncHandler(async (req, res) => {
   const data = await listComplaints(req.user, req.query);
-  return sendSuccess(res, { message: 'Daftar komplain berhasil diambil.', data });
+  const { data: complaints, ...meta } = data;
+  return sendSuccess(res, { message: 'Daftar komplain berhasil diambil.', data: complaints, meta });
 });
 
 export const postComplaint = asyncHandler(async (req, res) => {

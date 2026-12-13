@@ -10,7 +10,10 @@ function normalizeStatusInput(status) {
   return null;
 }
 
-export async function listComplaints(user, { status = '', search = '' } = {}) {
+export async function listComplaints(
+  user,
+  { status = '', search = '', page: rawPage = 1, limit: rawLimit = 50 } = {}
+) {
   const where = {};
   if (user.role !== 'ADMIN') {
     where.penghuniId = user.id;
@@ -30,21 +33,37 @@ export async function listComplaints(user, { status = '', search = '' } = {}) {
     ];
   }
 
-  return prisma.komplain.findMany({
-    where,
-    orderBy: { createdAt: 'desc' },
-    include: {
-      penghuni: {
-        select: {
-          id: true,
-          nama: true,
-          noHp: true,
-          avatarUrl: true,
-          kamar: { select: { id: true, nomorKamar: true } },
+  const page = Math.max(1, Number(rawPage) || 1);
+  const limit = Math.min(100, Math.max(1, Number(rawLimit) || 50));
+
+  const [complaints, total] = await Promise.all([
+    prisma.komplain.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit,
+      include: {
+        penghuni: {
+          select: {
+            id: true,
+            nama: true,
+            noHp: true,
+            avatarUrl: true,
+            kamar: { select: { id: true, nomorKamar: true } },
+          },
         },
       },
-    },
-  });
+    }),
+    prisma.komplain.count({ where }),
+  ]);
+
+  return {
+    data: complaints,
+    total,
+    page,
+    limit,
+    totalPages: Math.ceil(total / limit),
+  };
 }
 
 export async function createComplaint(user, { deskripsi, penghuniId }) {

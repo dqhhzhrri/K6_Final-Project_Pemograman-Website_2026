@@ -1,25 +1,10 @@
-import { resetComplaintDemoData } from './complaintService.js';
-import { resetFinanceDemoData } from './financeService.js';
-import { resetDemoData as resetPaymentDemoData } from './paymentService.js';
-import { resetTenantDemoData } from './tenantService.js';
+﻿import { apiPost } from './apiClient';
+import { emitDataChange } from './dataChangeService';
 
-const SEED_VERSION_KEY = 'kostku_seed_version';
-const CURRENT_SEED_VERSION = '2026-12-demo-v3';
-
-export function resetAllDemoData() {
-  resetTenantDemoData();
-  resetPaymentDemoData();
-  resetFinanceDemoData();
-  resetComplaintDemoData();
-  localStorage.setItem(SEED_VERSION_KEY, CURRENT_SEED_VERSION);
+export async function resetAllDemoData() {
+  const result = await apiPost('/api/master/reset-demo', {}, { admin: true });
+  emitDataChange();
+  return result;
 }
 
-export function ensureDemoSeedInitialized() {
-  try {
-    if (localStorage.getItem(SEED_VERSION_KEY) !== CURRENT_SEED_VERSION) {
-      resetAllDemoData();
-    }
-  } catch {
-    // Ignore storage access errors in restricted environments.
-  }
-}
+export function ensureDemoSeedInitialized() {}

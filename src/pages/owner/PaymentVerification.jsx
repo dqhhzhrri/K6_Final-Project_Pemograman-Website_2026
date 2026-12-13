@@ -90,10 +90,8 @@ function toVerificationItem(bill, tenants) {
 export default function PaymentVerification() {
   useKostkuData();
   const location = useLocation();
-  const tenants = getTenants();
-  const items = getBills()
-    .map((bill) => toVerificationItem(bill, tenants))
-    .filter(Boolean);
+  const [items, setItems] = useState([]);
+  const [dataVersion, setDataVersion] = useState(0);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [methodFilter, setMethodFilter] = useState('');
@@ -103,6 +101,28 @@ export default function PaymentVerification() {
   const [rejectTarget, setRejectTarget] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([getBills(), getTenants()])
+      .then(([bills, tenants]) => {
+        if (active) {
+          setItems(bills.map((bill) => toVerificationItem(bill, tenants)).filter(Boolean));
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setItems([]);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [dataVersion]);
+
+  function refreshData() {
+    setDataVersion((value) => value + 1);
+  }
 
   const routeFocusBillId =
     location.state?.focusBillId &&
@@ -197,11 +217,12 @@ export default function PaymentVerification() {
     return true;
   });
 
-  function handleApprove(target) {
+  async function handleApprove(target) {
     try {
-      verifyPayment(target.id, { approved: true });
+      await verifyPayment(target.id, { approved: true });
       setError('');
       closePreviewModal();
+      refreshData();
     } catch (err) {
       setError(err.message || 'Gagal memverifikasi pembayaran.');
     }
@@ -212,17 +233,18 @@ export default function PaymentVerification() {
     setRejectReason('');
   }
 
-  function handleConfirmReject(e) {
+  async function handleConfirmReject(e) {
     e.preventDefault();
     if (!rejectTarget) return;
 
     const note = rejectReason.trim() || 'Bukti pembayaran tidak valid';
     try {
-      verifyPayment(rejectTarget.id, { approved: false, note });
+      await verifyPayment(rejectTarget.id, { approved: false, note });
       setError('');
       closePreviewModal();
       setRejectTarget(null);
       setRejectReason('');
+      refreshData();
     } catch (err) {
       setError(err.message || 'Gagal menolak pembayaran.');
     }
