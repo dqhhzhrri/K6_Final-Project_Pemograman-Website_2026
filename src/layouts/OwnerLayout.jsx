@@ -10,6 +10,7 @@ import {
 import NotificationMenu from '../components/owner/NotificationMenu';
 import { ROLES, getSession, logout } from '../services/authService';
 import { resetAllDemoData } from '../services/demoSeedService';
+import { clearAllDataCaches } from '../services/syncService';
 
 function formatRoleLabel(role) {
   if (role === ROLES.OWNER) return 'Pemilik';
@@ -53,6 +54,7 @@ export default function OwnerLayout() {
     logout();
     setProfileOpen(false);
     navigate('/login', { replace: true });
+    queueMicrotask(() => clearAllDataCaches());
   }
 
   async function handleResetDemo() {

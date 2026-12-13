@@ -1,6 +1,6 @@
-﻿import { apiDelete, apiGet, apiPatch, apiPost } from './apiClient';
-import { DEFAULT_AVATAR } from './tenantService';
-import { emitDataChange } from './dataChangeService';
+import { apiRequest } from './apiClient.js';
+import { emitDataChange } from './dataChangeService.js';
+import { DEFAULT_AVATAR } from './tenantService.js';
 
 export const COMPLAINT_STATUS = {
   PENDING: 'Menunggu',
@@ -8,75 +8,100 @@ export const COMPLAINT_STATUS = {
   RESOLVED: 'Selesai',
 };
 
-function toFeStatus(status) {
-  if (status === 'MENUNGGU') return COMPLAINT_STATUS.PENDING;
-  if (status === 'DIPROSES') return COMPLAINT_STATUS.IN_PROGRESS;
-  if (status === 'SELESAI') return COMPLAINT_STATUS.RESOLVED;
-  return COMPLAINT_STATUS.PENDING;
-}
+const DB_TO_FE_STATUS = {
+  MENUNGGU: COMPLAINT_STATUS.PENDING,
+  DIPROSES: COMPLAINT_STATUS.IN_PROGRESS,
+  SELESAI: COMPLAINT_STATUS.RESOLVED,
+};
 
-function formatComplaint(complaint) {
-  const penghuni = complaint.penghuni || {};
-  const room = penghuni.kamar?.nomorKamar || '';
+const FE_TO_DB_STATUS = {
+  Menunggu: 'MENUNGGU',
+  Diproses: 'DIPROSES',
+  Selesai: 'SELESAI',
+  MENUNGGU: 'MENUNGGU',
+  DIPROSES: 'DIPROSES',
+  SELESAI: 'SELESAI',
+};
+
+let complaintsCache = [];
+
+function mapApiComplaint(c) {
+  const roomCode = c.penghuni?.kamar?.nomorKamar || '';
   return {
-    id: String(complaint.id),
-    tenantId: String(penghuni.id || ''),
-    tenantName: penghuni.nama || 'Penghuni',
-    room: room ? `Kamar ${room}` : '-',
-    avatar: penghuni.avatarUrl || DEFAULT_AVATAR,
-    description: complaint.deskripsi,
-    status: toFeStatus(complaint.status),
-    response: complaint.tanggapan || '',
-    respondedAt: complaint.respondedAt,
-    createdAt: complaint.createdAt,
-    submittedAt: complaint.createdAt,
+    id: c.id,
+    tenantId: c.penghuniId ?? c.penghuni?.id ?? null,
+    tenantName: c.penghuni?.nama || 'Penghuni Kost',
+    room: roomCode ? `Kamar ${roomCode}` : 'Kamar -',
+    avatar: c.penghuni?.avatarUrl || DEFAULT_AVATAR,
+    description: c.deskripsi || '',
+    createdAt: c.createdAt,
+    status: DB_TO_FE_STATUS[c.status] || COMPLAINT_STATUS.PENDING,
+    response: c.tanggapan || '',
+    respondedAt: c.respondedAt || null,
   };
 }
 
-export async function getComplaints() {
-  const data = await apiGet('/api/komplain', { params: { limit: 100 } });
-  return (data || []).map(formatComplaint);
+export function setComplaintsCache(apiComplaints = []) {
+  complaintsCache = Array.isArray(apiComplaints) ? apiComplaints.map(mapApiComplaint) : [];
+}
+
+export function clearComplaintsCache() {
+  complaintsCache = [];
+}
+
+export function getComplaints() {
+  return complaintsCache;
+}
+
+export async function refreshComplaints() {
+  const res = await apiRequest('/api/komplain');
+  setComplaintsCache(res.data);
+  emitDataChange();
+  return complaintsCache;
 }
 
 export async function addComplaint({ tenantId, description }) {
-  const payload = {
-    penghuniId: tenantId ? Number(tenantId) : undefined,
-    deskripsi: description,
-  };
-  const created = await apiPost('/api/komplain', payload);
+  const clean = String(description || '').trim();
+  if (!clean) throw new Error('Isi komplain wajib diisi.');
+
+  const res = await apiRequest('/api/komplain', {
+    method: 'POST',
+    body: {
+      deskripsi: clean,
+      ...(tenantId ? { penghuniId: tenantId } : {}),
+    },
+  });
+
+  const created = mapApiComplaint(res.data);
+  complaintsCache = [created, ...complaintsCache];
   emitDataChange();
-  return formatComplaint(created);
+  return created;
 }
 
 export async function respondComplaint(complaintId, { response, status }) {
-  const statusMap = {
-    [COMPLAINT_STATUS.PENDING]: 'MENUNGGU',
-    [COMPLAINT_STATUS.IN_PROGRESS]: 'DIPROSES',
-    [COMPLAINT_STATUS.RESOLVED]: 'SELESAI',
-  };
-  const updated = await apiPatch(`/api/komplain/${complaintId}/respond`, {
-    tanggapan: response,
-    status: statusMap[status] || 'DIPROSES',
-  }, { admin: true });
+  const clean = String(response || '').trim();
+  if (!clean) throw new Error('Tanggapan pemilik wajib diisi.');
+
+  const dbStatus = FE_TO_DB_STATUS[status] || 'DIPROSES';
+  const res = await apiRequest(`/api/komplain/${complaintId}/respond`, {
+    method: 'PATCH',
+    body: { tanggapan: clean, status: dbStatus },
+  });
+
+  const updated = mapApiComplaint(res.data);
+  complaintsCache = complaintsCache.map((c) =>
+    String(c.id) === String(updated.id) ? updated : c
+  );
   emitDataChange();
-  return formatComplaint(updated);
+  return updated;
 }
 
 export async function deleteComplaint(complaintId) {
-  const result = await apiDelete(`/api/komplain/${complaintId}`, { admin: true });
+  await apiRequest(`/api/komplain/${complaintId}`, { method: 'DELETE' });
+  complaintsCache = complaintsCache.filter((c) => String(c.id) !== String(complaintId));
   emitDataChange();
-  return result;
 }
 
-export async function resolveComplaint(complaintId) {
-  return respondComplaint(complaintId, {
-    response: 'Komplain ditandai selesai.',
-    status: COMPLAINT_STATUS.RESOLVED,
-  });
-}
-
-export async function deleteComplaintsForTenant() {
-  // Tidak digunakan langsung oleh UI saat ini; backend menghapus komplain
-  // ketika penghuni dihapus melalui relasi database.
-  return null;
+export async function resetComplaintDemoData() {
+  await refreshComplaints();
 }

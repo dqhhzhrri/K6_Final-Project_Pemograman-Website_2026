@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { RiSearchLine } from '@remixicon/react';
 import ComplaintCard from '../../components/owner/ComplaintCard';
@@ -10,6 +10,7 @@ import {
 import useKostkuData from '../../hooks/useKostkuData';
 import { getComplaints, respondComplaint } from '../../services/complaintService';
 import { DEFAULT_AVATAR, getTenants } from '../../services/tenantService';
+import { syncDataForRole } from '../../services/syncService';
 
 const MONTH_OPTIONS = [
   { value: '', label: 'Bulan' },
@@ -52,21 +53,11 @@ export default function ManageComplaints() {
   const [dismissedFocusKey, setDismissedFocusKey] = useState(null);
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
-  const [complaints, setComplaints] = useState([]);
 
-  useEffect(() => {
-    Promise.all([getTenants(), getComplaints()])
-      .then(([tenants, complaints]) => {
-        setComplaints(
-          complaints
-            .map((complaint) => toComplaintCardItem(complaint, tenants))
-            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-        );
-      })
-      .catch(() => {
-        setComplaints([]);
-      });
-  }, []);
+  const tenants = getTenants();
+  const complaints = getComplaints()
+    .map((complaint) => toComplaintCardItem(complaint, tenants))
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   const yearOptions = [
     { value: '', label: 'Tahun' },
@@ -111,6 +102,7 @@ export default function ManageComplaints() {
     try {
       const target = complaints.find((item) => item.id === complaintId);
       const updated = await respondComplaint(complaintId, payload);
+      await syncDataForRole('owner').catch(() => {});
       setErrorMessage('');
       closeComplaintModal();
       setFeedbackMessage(
