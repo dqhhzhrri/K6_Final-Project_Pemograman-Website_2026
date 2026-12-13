@@ -5,15 +5,18 @@ import {
   assertCanUploadProof,
   assertCanVerify,
   assertEditable,
+  assertPaymentAmountWithinBill,
   assertRoomHasCapacity,
   calculateTotalNominal,
   canTransition,
   canViewBill,
+  normalizeBillStatus,
   normalizeDetailItems,
 } from '../src/domain/payment/billPolicy.js';
 import { validateProofFiles } from '../src/domain/transfer/proofPolicy.js';
 import { normalizePaymentMethod } from '../src/domain/transfer/paymentMethod.js';
 import { crc16ccitt, parseTlv, toDynamicQris } from '../src/infrastructure/qris/qrisGenerator.js';
+import { DEFAULT_STATIC_QRIS_PAYLOAD } from '../src/infrastructure/config/ownerPaymentInfo.js';
 
 const expectStatus = (fn, code, msg) =>
   assert.throws(fn, (e) => e.statusCode === code && (!msg || e.message.includes(msg)));
@@ -129,8 +132,6 @@ test('QRIS: input tidak valid ditolak', () => {
   expectStatus(() => toDynamicQris('000201', 0), 400);
 });
 
-import { normalizeBillStatus } from '../src/domain/payment/billPolicy.js';
-
 test('bukti: tunai (CASH) boleh tanpa gambar, metode lain wajib', () => {
   assert.doesNotThrow(() => validateProofFiles([], { optional: true }));
   expectStatus(() => validateProofFiles([], { optional: false }), 400);
@@ -145,4 +146,29 @@ test('filter status: alias FE (menunggu/terverifikasi) dipetakan ke enum DB', ()
   assert.equal(normalizeBillStatus('belum_bayar'), 'BELUM_BAYAR');
   assert.equal(normalizeBillStatus('menunggu_verifikasi'), 'MENUNGGU_VERIFIKASI');
   assert.equal(normalizeBillStatus('asal'), null);
+});
+
+test('QRIS statis asli kos -> QRIS dinamis sesuai nominal & CRC16 valid', () => {
+  const dynamic800 = toDynamicQris(DEFAULT_STATIC_QRIS_PAYLOAD, 800);
+  assert.equal(dynamic800.slice(-4), '13D0');
+  const tags = parseTlv(dynamic800);
+  assert.equal(tags.find((t) => t.tag === '01').value, '12');
+  assert.equal(tags.find((t) => t.tag === '54').value, '800');
+  assert.equal(tags.find((t) => t.tag === '59').value, 'Zhafran Store, Komputer &');
+  assert.equal(dynamic800.slice(-4), crc16ccitt(dynamic800.slice(0, -4)));
+});
+
+test('Threshold/Quota: nominal bayar terhadap sisa tagihan & count penghuni aktif kamar', () => {
+  assert.equal(assertPaymentAmountWithinBill(1500000, 1500000), 1500000);
+  assert.equal(assertPaymentAmountWithinBill(undefined, 1500000), 1500000);
+  expectStatus(() => assertPaymentAmountWithinBill(1600000, 1500000), 400, 'melebihi sisa tagihan');
+  expectStatus(() => assertPaymentAmountWithinBill(1000000, 1500000), 400, 'kurang dari total tagihan');
+  expectStatus(() => assertPaymentAmountWithinBill(0, 1500000), 400);
+
+  expectStatus(() => assertRoomHasCapacity({ nomorKamar: 'A', terisi: 0, kapasitas: 2 }, 2), 409, 'kapasitas maksimal');
+  assert.doesNotThrow(() => assertRoomHasCapacity({ nomorKamar: 'A', terisi: 1, kapasitas: 2 }, 1));
+});
+
+test('Conflict prevention: verifikasi ulang pada tagihan DITOLAK mengembalikan 409 Conflict', () => {
+  expectStatus(() => assertCanVerify(BILL_STATUS.DITOLAK), 409, 'ditolak');
 });

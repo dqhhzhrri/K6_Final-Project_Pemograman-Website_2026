@@ -14,6 +14,7 @@ export const postProof = asyncHandler(async (req, res) => {
   const data = await uploadProof(req.user, req.params.id, {
     files: req.uploadedFiles,
     method: req.body?.method ?? req.body?.metode,
+    nominalBayar: req.body?.nominalBayar ?? req.body?.amount,
   });
   return sendSuccess(res, {
     message: 'Bukti pembayaran berhasil diunggah. Menunggu verifikasi admin.',

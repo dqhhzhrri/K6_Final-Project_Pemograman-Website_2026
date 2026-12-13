@@ -391,6 +391,7 @@
   align-items: center;
   gap: 0.9rem;
   flex-wrap: wrap;
+  margin-top: 1rem;
   margin-bottom: 1rem;
   padding: 0.9rem 1rem;
   background: var(--badge-red-bg);

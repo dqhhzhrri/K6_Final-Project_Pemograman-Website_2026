@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  getCategories,
   getReport,
   getSummary,
   getTransactions,
@@ -17,6 +18,7 @@ reportRouter.get('/', authMiddleware, getReport);
 
 export const transactionRouter = Router();
 transactionRouter.use(authMiddleware, requireRole('ADMIN'));
+transactionRouter.get('/kategori', getCategories);
 transactionRouter.get('/', getTransactions);
 transactionRouter.post('/', postTransaction);
 transactionRouter.delete('/:id', removeTransaction);

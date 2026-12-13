@@ -4,6 +4,7 @@ import { RiArrowLeftLine } from '@remixicon/react';
 import Button from '../../components/common/Button';
 import {
   addRoom,
+  getFacilities,
   getRooms,
   normalizeRoomCode,
   updateRoom,
@@ -28,6 +29,7 @@ export default function ManageRooms() {
   const navigate = useNavigate();
   const editingRoom = location.state?.editRoom || null;
   const existingRooms = getRooms();
+  const masterFacilities = getFacilities();
   const existingIds = new Set(
     existingRooms
       .filter((room) => String(room.dbId) !== String(editingRoom?.dbId))
@@ -44,6 +46,9 @@ export default function ManageRooms() {
   );
   const [price, setPrice] = useState(
     String(editingRoom?.price ?? 1500000)
+  );
+  const [kapasitas, setKapasitas] = useState(
+    String(editingRoom?.kapasitas ?? 1)
   );
   const [facilities, setFacilities] = useState(
     editingRoom?.facilities ?? FACILITY_PRESETS[0]
@@ -89,6 +94,7 @@ export default function ManageRooms() {
           roomId: editingRoom.dbId,
           roomNumber: previewCode,
           price: numericPrice,
+          kapasitas: Math.max(1, Number(kapasitas) || 1),
           facilities,
           note,
         });
@@ -99,6 +105,7 @@ export default function ManageRooms() {
         const created = await addRoom({
           roomNumber: previewCode,
           price: numericPrice,
+          kapasitas: Math.max(1, Number(kapasitas) || 1),
           facilities,
           note,
         });
@@ -177,8 +184,24 @@ export default function ManageRooms() {
               <span className="k-field-hint">{formatRupiah(price)} / bulan</span>
             </div>
 
+            <div className="k-field">
+              <label htmlFor="room-capacity">Kapasitas Maksimal (Orang)</label>
+              <input
+                id="room-capacity"
+                type="number"
+                min="1"
+                max="4"
+                className="k-input"
+                value={kapasitas}
+                onChange={(e) => setKapasitas(e.target.value)}
+              />
+              <span className="k-field-hint">
+                Batas penghuni aktif per kamar (diperiksa otomatis oleh backend).
+              </span>
+            </div>
+
             <div className="k-field tenant-form-full">
-              <label htmlFor="room-facilities">Fasilitas Kamar</label>
+              <label htmlFor="room-facilities">Fasilitas Kamar (dari Master Fasilitas Backend)</label>
               <input
                 id="room-facilities"
                 type="text"
@@ -187,7 +210,40 @@ export default function ManageRooms() {
                 value={facilities}
                 onChange={(e) => setFacilities(e.target.value)}
               />
+              {masterFacilities.length > 0 && (
+                <div className="room-quick-chips">
+                  <span className="k-field-hint">Pilih dari DB (/api/fasilitas):</span>
+                  {masterFacilities.map((f) => {
+                    const list = facilities
+                      .split(',')
+                      .map((item) => item.trim())
+                      .filter(Boolean);
+                    const isSelected = list.some(
+                      (item) => item.toLowerCase() === f.namaFasilitas.toLowerCase()
+                    );
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        className={`room-chip-btn ${isSelected ? 'active' : ''}`}
+                        onClick={() => {
+                          const next = isSelected
+                            ? list.filter(
+                                (item) => item.toLowerCase() !== f.namaFasilitas.toLowerCase()
+                              )
+                            : [...list, f.namaFasilitas];
+                          setFacilities(next.join(', '));
+                        }}
+                      >
+                        {isSelected ? '✓ ' : '+ '}
+                        {f.namaFasilitas}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <div className="room-quick-chips">
+                <span className="k-field-hint">Paket cepat:</span>
                 {FACILITY_PRESETS.map((preset) => (
                   <button
                     key={preset}

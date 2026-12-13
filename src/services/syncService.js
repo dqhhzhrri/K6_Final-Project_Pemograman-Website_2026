@@ -11,6 +11,7 @@ import {
   clearBillsCache,
   setBillsCache,
   setOwnerPaymentInfoCache,
+  setPaymentMethodsCache,
 } from './paymentService.js';
 import { clearProfilePhotoCache, setProfilePhotoCache } from './profileService.js';
 import {
@@ -74,6 +75,9 @@ export async function syncDataForRole(role, signal) {
   setBillsCache(billsRes.data);
   setComplaintsCache(complaintsRes.data);
   setTenantNotificationsCache(notifRes.data);
+  if (methodsRes.data?.methods) {
+    setPaymentMethodsCache(methodsRes.data.methods);
+  }
   if (methodsRes.data?.ownerPaymentInfo) {
     setOwnerPaymentInfoCache(methodsRes.data.ownerPaymentInfo);
   }

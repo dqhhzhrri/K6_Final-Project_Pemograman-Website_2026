@@ -72,11 +72,16 @@ export default function PaymentQRIS({ bill }) {
   return (
     <div className="pay-panel pay-panel--center">
       <p className="pay-panel-title">Scan QRIS KostKu di bawah ini</p>
+      {qris.merchantName && (
+        <p className="pay-hint">
+          Merchant: <strong>{qris.merchantName}</strong>
+        </p>
+      )}
       <div className="qr-box">
         <QrView qris={qris} />
       </div>
       <p className="pay-hint">
-        Nominal: <strong>{formatRupiah(qris.amount ?? bill.amount)}</strong>. Setelah membayar,
+        Nominal otomatis: <strong>{formatRupiah(qris.amount ?? bill.amount)}</strong>. Setelah membayar,
         pilih “Saya Sudah Bayar” untuk mengunggah bukti pembayaran.
       </p>
       <p className="pay-hint">

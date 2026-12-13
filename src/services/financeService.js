@@ -52,6 +52,38 @@ export async function refreshTransactions() {
   return transactionsCache;
 }
 
+export async function fetchTransactionsPage(params = {}, signal) {
+  const qs = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && String(value).trim() !== '') {
+      qs.set(key, String(value).trim());
+    }
+  });
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  const res = await apiRequest(`/api/transaksi${suffix}`, { signal });
+  return {
+    items: Array.isArray(res.data) ? res.data.map(mapApiTransaction) : [],
+    meta: res.meta || { page: 1, limit: 10, total: 0, totalPages: 1 },
+  };
+}
+
+export async function fetchTransactionCategories(signal) {
+  const res = await apiRequest('/api/transaksi/kategori', { signal });
+  return res.data || { Pemasukan: [], Pengeluaran: [] };
+}
+
+export async function fetchDashboardSummary(params = {}, signal) {
+  const qs = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && String(value).trim() !== '') {
+      qs.set(key, String(value).trim());
+    }
+  });
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  const res = await apiRequest(`/api/dashboard/summary${suffix}`, { signal });
+  return res.data;
+}
+
 export async function addFinancialTransaction({
   description,
   category,

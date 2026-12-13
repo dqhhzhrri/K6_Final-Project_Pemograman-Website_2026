@@ -24,7 +24,8 @@ export default function UploadProof() {
   const user = getSession();
   const bill = getBillForTenant(user.id);
 
-  const [files, setFiles] = useState([]); 
+  const [files, setFiles] = useState([]);
+  const [nominalBayar, setNominalBayar] = useState(() => (bill ? String(bill.amount) : ''));
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const filesRef = useRef(files);
@@ -39,7 +40,8 @@ export default function UploadProof() {
     return <Navigate to="/tenant/dashboard" replace />;
   }
 
-  const needsProof = method !== 'cash'; 
+  const isRejected = bill.status === BILL_STATUS.REJECTED;
+  const needsProof = method !== 'cash';
   const canSubmit = !submitting && (!needsProof || files.length > 0);
 
   function handleFiles(e) {
@@ -74,12 +76,31 @@ export default function UploadProof() {
   }
 
   async function handleSubmit() {
+    const paidAmount = Number(nominalBayar);
+    if (!Number.isInteger(paidAmount) || paidAmount <= 0) {
+      setError('Nominal pembayaran harus berupa angka bulat positif.');
+      return;
+    }
+    if (paidAmount > bill.amount) {
+      setError(
+        `Nominal pembayaran (${formatRupiah(paidAmount)}) tidak boleh melebihi sisa tagihan (${formatRupiah(bill.amount)}).`
+      );
+      return;
+    }
+    if (paidAmount < bill.amount) {
+      setError(
+        `Nominal pembayaran (${formatRupiah(paidAmount)}) kurang dari total tagihan (${formatRupiah(bill.amount)}).`
+      );
+      return;
+    }
+
     setSubmitting(true);
     setError('');
     try {
       await submitPayment(bill.id, {
         method,
         files: files.map((f) => f.file),
+        nominalBayar: paidAmount,
       });
       await syncDataForRole(user?.role).catch(() => {});
       navigate('/tenant/dashboard', { replace: true });
@@ -92,14 +113,16 @@ export default function UploadProof() {
   return (
     <div className="upload-wrap">
       <section className="t-card">
-        <h1 className="pay-title">Upload Bukti Pembayaran</h1>
+        <h1 className="pay-title">
+          {isRejected ? 'Upload Ulang Bukti Pembayaran' : 'Upload Bukti Pembayaran'}
+        </h1>
         <p className="pay-sub">
           {needsProof
             ? 'Unggah foto bukti pembayaranmu agar bisa diverifikasi pemilik kos.'
             : 'Untuk pembayaran tunai, bukti opsional.'}
         </p>
 
-                {bill.status === BILL_STATUS.REJECTED && (
+        {isRejected && (
           <div className="form-error" role="alert">
             Pembayaran sebelumnya ditolak{bill.note ? `: ${bill.note}` : ''}. Unggah bukti yang baru.
           </div>
@@ -111,13 +134,32 @@ export default function UploadProof() {
             <span>{bill.month} {bill.year}</span>
           </div>
           <div className="info-row">
-            <span>Nominal</span>
+            <span>Sisa Tagihan</span>
             <span>{formatRupiah(bill.amount)}</span>
           </div>
           <div className="info-row">
             <span>Metode</span>
             <span>{METHOD_LABELS[method]}</span>
           </div>
+        </div>
+
+        <div className="k-field" style={{ marginBottom: '1rem' }}>
+          <label htmlFor="nominal-bayar">Nominal Pembayaran (Rp)</label>
+          <input
+            id="nominal-bayar"
+            type="number"
+            min="1"
+            step="1"
+            className="k-input"
+            value={nominalBayar}
+            onChange={(e) => {
+              setNominalBayar(e.target.value);
+              setError('');
+            }}
+          />
+          <span className="pay-hint">
+            Harus sesuai sisa tagihan tersimpan ({formatRupiah(bill.amount)}).
+          </span>
         </div>
 
         <label className="dropzone" htmlFor="proof-input">
@@ -167,7 +209,7 @@ export default function UploadProof() {
 
         <div className="upload-actions">
           <Button block disabled={!canSubmit} onClick={handleSubmit}>
-            {submitting ? 'Mengirim…' : 'Kirimkan'}
+            {submitting ? 'Mengirim…' : isRejected ? 'Kirim Upload Ulang' : 'Kirimkan'}
           </Button>
           <Link to="/tenant/pembayaran" className="pay-cancel">
             ‹ Kembali ke pilihan metode

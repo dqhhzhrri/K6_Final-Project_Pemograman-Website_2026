@@ -3,6 +3,7 @@ import {
   deleteFinancialTransaction,
   getDashboardSummary,
   getMonthlyReport,
+  getTransactionCategories,
   listFinancialTransactions,
 } from '../../application/reporting/reportService.js';
 import { asyncHandler, sendSuccess } from '../utils/response.js';
@@ -24,10 +25,18 @@ export const getReport = asyncHandler(async (req, res) => {
 });
 
 export const getTransactions = asyncHandler(async (req, res) => {
-  const data = await listFinancialTransactions(req.query);
+  const { items, meta } = await listFinancialTransactions(req.query);
   return sendSuccess(res, {
     message: 'Daftar transaksi keuangan berhasil diambil.',
-    data,
+    data: items,
+    meta,
+  });
+});
+
+export const getCategories = asyncHandler(async (_req, res) => {
+  return sendSuccess(res, {
+    message: 'Daftar kategori transaksi berhasil diambil.',
+    data: getTransactionCategories(),
   });
 });
 

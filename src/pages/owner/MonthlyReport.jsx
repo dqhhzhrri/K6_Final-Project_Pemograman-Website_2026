@@ -1,13 +1,16 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import SummaryCard from '../../components/owner/SummaryCard';
 import FinanceCharts from '../../components/owner/FinanceCharts';
 import TransactionHistory from '../../components/owner/TransactionHistory';
 import Button from '../../components/common/Button';
 import {
+  deleteFinancialTransaction,
   getFinancialTransactions,
   getMonthlyFinancialSummary,
   getYearlyFinanceChartData,
 } from '../../services/financeService';
+import { syncDataForRole } from '../../services/syncService';
 import useKostkuData from '../../hooks/useKostkuData';
 
 function formatRupiah(amount) {
@@ -16,8 +19,10 @@ function formatRupiah(amount) {
 
 export default function MonthlyReport() {
   useKostkuData();
+  const navigate = useNavigate();
   const [activeDetailKey, setActiveDetailKey] = useState(null);
   const [statusFilter, setStatusFilter] = useState('');
+  const [txError, setTxError] = useState('');
 
   const now = new Date();
   const finance = getMonthlyFinancialSummary(now);
@@ -66,9 +71,25 @@ export default function MonthlyReport() {
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  async function handleDeleteTransaction(tx) {
+    setTxError('');
+    try {
+      await deleteFinancialTransaction(tx.id);
+      await syncDataForRole('owner').catch(() => {});
+    } catch (err) {
+      setTxError(err.message || 'Gagal menghapus transaksi manual.');
+    }
+  }
+
   return (
     <div>
-      <h1 className="page-title">Laporan Keuangan</h1>
+      <div className="verification-header-row">
+        <h1 className="page-title">Laporan Keuangan</h1>
+        <Button size="sm" onClick={() => navigate('/owner/tagihan')}>
+          + Catat Transaksi / Tagihan Bulanan
+        </Button>
+      </div>
+      {txError && <div className="tenant-form-error" role="alert">{txError}</div>}
 
       <section className="finance-kpi-grid" aria-label="Ringkasan Keuangan">
         <SummaryCard
@@ -94,6 +115,7 @@ export default function MonthlyReport() {
         transactions={transactions}
         statusFilter={statusFilter}
         onClearStatusFilter={() => setStatusFilter('')}
+        onDeleteTransaction={handleDeleteTransaction}
       />
 
       {activeDetail && (

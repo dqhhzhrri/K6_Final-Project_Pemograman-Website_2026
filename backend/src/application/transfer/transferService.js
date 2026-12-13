@@ -9,6 +9,7 @@ import {
 import {
   BILL_STATUS,
   assertCanUploadProof,
+  assertPaymentAmountWithinBill,
   isPayable,
 } from '../../domain/payment/billPolicy.js';
 import { PROOF_LIMITS, validateProofFiles } from '../../domain/transfer/proofPolicy.js';
@@ -62,7 +63,7 @@ async function cleanupFiles(urls) {
  * Validasi (status, metode, 1-5 gambar, <= 2 MB) -> upload Supabase -> $transaction
  * (status MENUNGGU_VERIFIKASI + paidAt + LogTagihan). Jika DB gagal, file yang sudah terunggah dibersihkan.
  */
-export async function uploadProof(user, id, { files, method }) {
+export async function uploadProof(user, id, { files, method, nominalBayar }) {
   const billId = parseId(id);
   const bill = await prisma.tagihan.findUnique({ where: { id: billId } });
   if (!bill || bill.penghuniId == null || bill.penghuniId !== user.id) {
@@ -70,6 +71,8 @@ export async function uploadProof(user, id, { files, method }) {
   }
 
   assertCanUploadProof(bill.status);
+  // Threshold / Quota Check: cek nominal pembayaran terhadap sisa tagihan tersimpan di database
+  assertPaymentAmountWithinBill(nominalBayar, bill.totalNominal);
   const metodeBayar = normalizePaymentMethod(method);
   const proofFiles = files ?? [];
   validateProofFiles(proofFiles, { optional: metodeBayar === 'CASH' }); // tunai: bukti opsional
@@ -85,9 +88,18 @@ export async function uploadProof(user, id, { files, method }) {
     throw failed.reason;
   }
 
-  const previousStatus = bill.status;
   try {
     await prisma.$transaction(async (tx) => {
+      // Row-level lock: mencegah penghuni mengirim bukti 2x secara bersamaan (double-click)
+      await tx.$queryRaw`SELECT id FROM "Tagihan" WHERE id = ${billId} FOR UPDATE`;
+      const lockedBill = await tx.tagihan.findUnique({ where: { id: billId } });
+      if (!lockedBill) throw new HttpError(404, 'Tagihan tidak ditemukan.');
+      assertCanUploadProof(lockedBill.status);
+      assertPaymentAmountWithinBill(nominalBayar, lockedBill.totalNominal);
+
+      const previousStatus = lockedBill.status;
+      const isReupload = previousStatus === BILL_STATUS.DITOLAK;
+
       const res = await tx.tagihan.updateMany({
         where: { id: billId, status: { in: [BILL_STATUS.BELUM_BAYAR, BILL_STATUS.DITOLAK] } },
         data: {
@@ -109,7 +121,7 @@ export async function uploadProof(user, id, { files, method }) {
           statusLama: previousStatus,
           statusBaru: BILL_STATUS.MENUNGGU_VERIFIKASI,
           keterangan: uploadedUrls.length
-            ? `Penghuni mengunggah ${uploadedUrls.length} bukti via ${metodeBayar}`
+            ? `Penghuni ${isReupload ? 'mengunggah ulang' : 'mengunggah'} ${uploadedUrls.length} bukti via ${metodeBayar}`
             : `Penghuni melaporkan pembayaran ${metodeBayar} tanpa bukti gambar`,
           actorId: user.id,
         },

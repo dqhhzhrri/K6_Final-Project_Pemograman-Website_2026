@@ -76,6 +76,12 @@ export default function DashboardDetailModal({
                 <span>{item.tenant}</span>
               </div>
               <div className="finance-modal-row">
+                <span>Kapasitas</span>
+                <span>
+                  {item.terisi ?? 0} / {item.kapasitas ?? 1} orang
+                </span>
+              </div>
+              <div className="finance-modal-row">
                 <span>Harga Sewa</span>
                 <span>{formatRupiah(item.price || 0)} / bulan</span>
               </div>
@@ -126,6 +132,10 @@ export default function DashboardDetailModal({
 
             <div className="finance-modal-list">
               <div className="finance-modal-row">
+                <span>Email</span>
+                <span>{item.email || '-'}</span>
+              </div>
+              <div className="finance-modal-row">
                 <span>No Kamar</span>
                 <span>{item.room}</span>
               </div>
@@ -136,6 +146,16 @@ export default function DashboardDetailModal({
               <div className="finance-modal-row">
                 <span>No KTP</span>
                 <span>{item.ktp || '-'}</span>
+              </div>
+              <div className="finance-modal-row">
+                <span>Durasi &amp; Sisa Sewa</span>
+                <span>
+                  {item.durasiSewa ?? item.rentInfo?.months ?? 1} bulan ({item.sisaHariSewa ?? item.rentInfo?.daysLeft ?? 0} hari tersisa)
+                </span>
+              </div>
+              <div className="finance-modal-row">
+                <span>Tanggal Jatuh Tempo</span>
+                <span>Tanggal {item.tanggalJatuhTempo ?? item.rentInfo?.dueDay ?? 5} setiap bulan</span>
               </div>
             </div>
           </>
