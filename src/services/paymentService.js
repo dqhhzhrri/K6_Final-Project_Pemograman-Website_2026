@@ -156,6 +156,13 @@ export function canStartPayment(bill) {
   );
 }
 
+export function getReuploadPath(bill) {
+  if (bill?.method && PAYMENT_METHODS.includes(bill.method)) {
+    return `/tenant/pembayaran/bukti?metode=${bill.method}`;
+  }
+  return '/tenant/pembayaran';
+}
+
 export function getBills() {
   return billsCache;
 }
