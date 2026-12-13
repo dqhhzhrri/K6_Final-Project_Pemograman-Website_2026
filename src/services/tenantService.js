@@ -99,15 +99,13 @@ async function resolveFacilityIds(facilitiesText) {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  if (names.length === 0) return [];
+  if (names.length === 0) {
+    throw new Error('Minimal satu fasilitas kamar wajib diisi.');
+  }
 
   if (facilitiesCache.length === 0) {
-    try {
-      const res = await apiRequest('/api/fasilitas');
-      setFacilitiesCache(res.data);
-    } catch {
-      return [];
-    }
+    const res = await apiRequest('/api/fasilitas');
+    setFacilitiesCache(res.data);
   }
 
   const byLower = new Map(
@@ -120,19 +118,16 @@ async function resolveFacilityIds(facilitiesText) {
     if (existingId) {
       ids.push(existingId);
     } else {
-      try {
-        const created = await apiRequest('/api/fasilitas', {
-          method: 'POST',
-          body: { namaFasilitas: name, biayaTambahan: 0 },
-        });
-        if (created.data?.id) {
-          facilitiesCache = [...facilitiesCache, created.data];
-          byLower.set(name.toLowerCase(), created.data.id);
-          ids.push(created.data.id);
-        }
-      } catch {
-        // Lewati jika gagal membuat fasilitas opsional
+      const created = await apiRequest('/api/fasilitas', {
+        method: 'POST',
+        body: { namaFasilitas: name, biayaTambahan: 0 },
+      });
+      if (!created.data?.id) {
+        throw new Error(`Gagal menyimpan fasilitas "${name}".`);
       }
+      facilitiesCache = [...facilitiesCache, created.data];
+      byLower.set(name.toLowerCase(), created.data.id);
+      ids.push(created.data.id);
     }
   }
 
@@ -161,6 +156,34 @@ export async function addRoom({ roomNumber, price, facilities = '', note = '' })
   );
   emitDataChange();
   return mapped;
+}
+
+export async function updateRoom({
+  roomId,
+  roomNumber,
+  price,
+  facilities = '',
+  note = '',
+}) {
+  const room = roomsCache.find((item) => String(item.dbId) === String(roomId));
+  if (!room?.dbId) throw new Error('Kamar tidak ditemukan.');
+
+  const id = normalizeRoomCode(roomNumber);
+  if (!id) throw new Error('Kode/nomor kamar wajib diisi.');
+
+  const fasilitasIds = await resolveFacilityIds(facilities);
+  await apiRequest(`/api/kamar/${room.dbId}`, {
+    method: 'PUT',
+    body: {
+      nomorKamar: id,
+      hargaDasar: Number(price),
+      catatan: note.trim(),
+      fasilitasIds,
+    },
+  });
+
+  await refreshRoomsAndTenants();
+  return roomsCache.find((item) => String(item.dbId) === String(room.dbId));
 }
 
 export async function deleteRoom(roomId) {
@@ -206,6 +229,30 @@ export async function addTenant({ name, email, password, roomNumber, phone, ktp 
   const mapped = mapApiTenant(res.data);
   await refreshRoomsAndTenants();
   return mapped;
+}
+
+export async function updateTenant({
+  tenantId,
+  name,
+  roomId,
+  phone,
+  ktp,
+}) {
+  const cleanName = String(name || '').trim();
+  if (!cleanName) throw new Error('Nama penghuni wajib diisi.');
+
+  await apiRequest(`/api/penghuni/${tenantId}`, {
+    method: 'PUT',
+    body: {
+      nama: cleanName,
+      noHp: String(phone || '').trim(),
+      noKtp: String(ktp || '').trim() || null,
+      kamarId: roomId ? Number(roomId) : null,
+    },
+  });
+
+  await refreshRoomsAndTenants();
+  return tenantsCache.find((tenant) => String(tenant.id) === String(tenantId));
 }
 
 export async function deleteTenant(tenantId) {
