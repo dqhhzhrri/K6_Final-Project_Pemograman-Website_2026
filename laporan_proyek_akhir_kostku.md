@@ -345,7 +345,13 @@ Pengujian dilakukan untuk memvalidasi fungsionalitas utama (*positive case*), pe
 
 * **Detail Tagihan & Formulir Aksi (`docs/ss-detail.png`):** Tampilan rincian biaya, riwayat log aktivitas, serta form unggah bukti/verifikasi.
   ![Detail](docs/ss-detail.png)
+  
+  ![Detail](docs/ss-detail2.png)
+  
+  ![Detail](docs/ss-detail3.png)
 
+  ![Detail](docs/ss-detail4.png)
+  
 * **Pengujian Positive Case (`docs/test-positive.png`):** Alur lengkap dari pembuatan tagihan, pembayaran via QRIS/unggah bukti, hingga verifikasi lunas oleh pemilik kos dan pencatatan ke transaksi keuangan.
   ![Positive Case](docs/test-positive.png)
 
