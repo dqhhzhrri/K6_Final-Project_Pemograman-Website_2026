@@ -335,31 +335,31 @@ Sistem menerapkan 4 status utama pada siklus hidup tagihan:
 Pengujian dilakukan untuk memvalidasi fungsionalitas utama (*positive case*), penanganan kesalahan dan aturan bisnis (*negative case*), serta konsistensi data antara database dan tampilan antarmuka:
 
 * **Login & Autentikasi (`docs/ss-login.png`):** Pengujian masuk menggunakan role Pemilik dan Penghuni beserta validasi sesi.
-  ![Login](docs/ss-login.png)
+  ![Image](docs/ss-login.png)
 
 * **Dashboard Monitoring (`docs/ss-dashboard.png`):** Visualisasi ringkasan pendapatan, status tagihan, dan tingkat keterisian kamar.
-  ![Dashboard](docs/ss-dashboard.png)
+  ![Image](docs/ss-dashboard.png)
 
 * **Daftar Data dengan Filter, Search, & Pagination (`docs/ss-list.png`):** Pengujian pencarian nama/nomor kamar, filter status, pengurutan, dan paginasi pada daftar tagihan.
-  ![List](docs/ss-list.png)
+  ![Image](docs/ss-list.png)
 
 * **Detail Tagihan & Formulir Aksi (`docs/ss-detail.png`):** Tampilan rincian biaya, riwayat log aktivitas, serta form unggah bukti/verifikasi.
-  ![Detail](docs/ss-detail.png)
+  ![image](docs/ss-detail.png)
   
-  ![Detail](docs/ss-detail2.png)
+  ![Image](docs/ss-detail2.png)
   
-  ![Detail](docs/ss-detail3.png)
+  ![Image](docs/ss-detail3.png)
 
-  ![Detail](docs/ss-detail4.png)
+  ![Image](docs/ss-detail4.png)
   
 * **Pengujian Positive Case (`docs/test-positive.png`):** Alur lengkap dari pembuatan tagihan, pembayaran via QRIS/unggah bukti, hingga verifikasi lunas oleh pemilik kos dan pencatatan ke transaksi keuangan.
-  ![Positive Case](docs/test-positive.png)
+  ![Image](docs/test-positive.png)
 
 * **Pengujian Negative Case (`docs/test-negative.png`):** Validasi penolakan sistem saat mengunggah lebih dari 5 gambar/ukuran berlebih, verifikasi tagihan yang belum dibayar, atau percobaan verifikasi ganda (*double submit*).
-  ![Negative Case](docs/test-negative.png)
+  ![Image](docs/test-negative.png)
 
 * **Kesesuaian Data Dashboard dengan Database (`docs/test-dashboard.png`):** Verifikasi bahwa angka agregasi pada dashboard selalu akurat dan sinkron dengan seluruh record di PostgreSQL lintas halaman paginasi.
-  ![Test Dashboard](docs/test-dashboard.png)
+  ![Image](docs/test-dashboard.png)
 
 
 ## 9. Kajian Teknis & Evaluasi Arsitektur Backend
