@@ -641,3 +641,92 @@ html:has(.landing-page) { scroll-behavior: smooth; }
   font-weight: 700;
   color: var(--text-primary);
 }
+
+/* === Interactive Card Hover Animations === */
+
+/* 1. Transisi dasar untuk semua elemen card */
+.plan-card,
+.faq-item,
+.cta-card,
+.desktop-mockup,
+.sv-card,
+.sv-row,
+.cta-visual,
+.cta-bubble,
+.floating-badge {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.25s ease,
+              background-color 0.25s ease;
+}
+
+/* 2. Card Paket Harga (Naik sedikit + bayangan tegas) */
+.plan-card:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 20px 38px -12px rgba(0, 0, 0, 0.16);
+}
+
+/* Paket Popular (Gelap) punya glow halus saat di-hover */
+.plan-card.popular:hover {
+  transform: translateY(-10px) scale(1.015);
+  box-shadow: 0 24px 44px -10px rgba(0, 0, 0, 0.32);
+}
+
+/* 3. Item FAQ (Naik sedikit + border lebih tegas) */
+.faq-item:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.1);
+}
+
+/* 4. Card CTA & Desktop Mockup */
+.cta-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 40px -14px rgba(0, 0, 0, 0.12);
+}
+
+.desktop-mockup:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 28px 54px -14px rgba(0, 0, 0, 0.2);
+}
+
+/* 5. Visual Dummy di dalam Slider & CTA */
+.sv-card:hover {
+  transform: translateY(-5px) scale(1.01);
+  box-shadow: 0 24px 44px rgba(0, 0, 0, 0.36);
+}
+
+.sv-row:hover {
+  transform: translateX(4px);
+  background: #ffffff;
+  border-color: #d4d4d8;
+}
+
+.cta-visual:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 28px -10px rgba(0, 0, 0, 0.12);
+}
+
+.cta-bubble:hover {
+  transform: scale(1.02);
+}
+
+.floating-badge:hover {
+  transform: translateY(-3px) scale(1.04);
+  box-shadow: 0 16px 30px rgba(0, 0, 0, 0.18);
+}
+
+/* Tetap hormati pengaturan aksesibilitas jika user mematikan animasi di OS */
+@media (prefers-reduced-motion: reduce) {
+  .plan-card,
+  .faq-item,
+  .cta-card,
+  .desktop-mockup,
+  .sv-card,
+  .sv-row,
+  .cta-visual,
+  .cta-bubble,
+  .floating-badge {
+    transition: none;
+    transform: none !important;
+  }
+}
