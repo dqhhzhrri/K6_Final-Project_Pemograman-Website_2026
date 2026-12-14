@@ -3,13 +3,11 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   RiEmotionHappyLine,
   RiLogoutBoxRLine,
-  RiRefreshLine,
   RiShieldUserLine,
   RiUserLine,
 } from '@remixicon/react';
 import NotificationMenu from '../components/owner/NotificationMenu';
 import { ROLES, getSession, logout } from '../services/authService';
-import { resetAllDemoData } from '../services/demoSeedService';
 import { clearAllDataCaches } from '../services/syncService';
 
 function formatRoleLabel(role) {
@@ -55,11 +53,6 @@ export default function OwnerLayout() {
     setProfileOpen(false);
     navigate('/login', { replace: true });
     queueMicrotask(() => clearAllDataCaches());
-  }
-
-  async function handleResetDemo() {
-    await resetAllDemoData();
-    setProfileOpen(false);
   }
 
   return (
@@ -144,15 +137,6 @@ export default function OwnerLayout() {
                 </div>
 
                 <div className="profile-popup-actions">
-                  <button
-                    type="button"
-                    className="profile-reset-btn"
-                    onClick={handleResetDemo}
-                  >
-                    <RiRefreshLine size={18} aria-hidden="true" />
-                    Reset Data Demo
-                  </button>
-
                   <button
                     type="button"
                     className="profile-logout-btn"
