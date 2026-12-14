@@ -354,3 +354,76 @@ Pengujian dilakukan untuk memvalidasi fungsionalitas utama (*positive case*), pe
 
 * **Kesesuaian Data Dashboard dengan Database (`docs/test-dashboard.png`):** Verifikasi bahwa angka agregasi pada dashboard selalu akurat dan sinkron dengan seluruh record di PostgreSQL lintas halaman paginasi.
   ![Test Dashboard](docs/test-dashboard.png)
+
+
+## 9. Kajian Teknis & Evaluasi Arsitektur Backend
+
+Bagian ini mendokumentasikan analisis teknis mendalam terhadap keputusan desain arsitektur *backend* KostKu (yang di-*deploy* terpisah antara Frontend di Vercel dan Backend Express di Railway dengan Neon PostgreSQL dan Supabase Storage) dalam menghadapi skenario *edge case*, keamanan aplikasi web, optimasi performa database, serta reliabilitas operasional *cloud*.
+
+### 9.1 Integritas Data, *Race Condition*, dan Atomisitas Pembayaran
+* **Studi Kasus Evaluasi:** Ketika penghuni mengunggah bukti pembayaran dan pemilik kos melakukan verifikasi, bagaimana mekanisme *backend* mencegah satu tagihan terbayar/diverifikasi dua kali (*double payment / race condition*) serta menjamin perubahan pada tabel `Tagihan`, `LogTagihan`, `TransaksiKeuangan`, dan status kamar terjadi secara atomik (*all-or-nothing*)?
+* **Solusi Arsitektur:**
+  1. **Database Transaction (`prisma.$transaction`) untuk Atomisitas (ACID):** Seluruh mutasi lintas tabel saat verifikasi pembayaran—yakni memperbarui status `Tagihan` menjadi `LUNAS`, mencatat jejak audit ke `LogTagihan`, membuat entri pemasukan baru pada `TransaksiKeuangan`, serta memicu notifikasi—dibungkus di dalam satu blok interaktif `await prisma.$transaction(async (tx) => { ... })`. Apabila terjadi kegagalan jaringan, *constraint error*, atau *exception* di tengah eksekusi, PostgreSQL melakukan **rollback** otomatis ke kondisi awal sehingga tidak pernah terjadi data menggantung (*partial update*).
+  2. **State-Machine Guard & Optimistic Concurrency Control:** Sebelum transaksi dijalankan, `billService.js` memvalidasi bahwa status tagihan wajib berada pada posisi `MENUNGGU_VERIFIKASI` (untuk verifikasi admin) atau `BELUM_BAYAR`/`DITOLAK` (untuk unggah bukti penghuni). Jika dua *request* verifikasi masuk secara bersamaan dalam milidetik yang sama, pembaruan bersyarat (*conditional update* dengan klausa `where: { id: billId, status: 'MENUNGGU_VERIFIKASI' }`) memanfaatkan *row-level lock* PostgreSQL sehingga hanya *request* pertama yang berhasil memodifikasi baris data, sedangkan *request* kedua ditolak dengan HTTP `409 Conflict` / `400 Bad Request`.
+
+### 9.2 Keamanan Otorisasi (BOLA / IDOR) Antar-Peran
+* **Studi Kasus Evaluasi:** Apabila seorang pengguna masuk sebagai **Penghuni A**, lalu memanipulasi parameter ID pada URL (`GET /api/tagihan/:id`) atau *request body* (`POST /api/komplain`) menggunakan ID milik **Penghuni B**, lapisan validasi apa yang mencegah serangan *Broken Object Level Authorization* (BOLA / IDOR)?
+* **Solusi Arsitektur (*Defense-in-Depth*):**
+  1. **Stateless Identity Extraction via JWT (`authMiddleware.js`):** Identitas pengguna (`userId` dan `role`) tidak pernah diambil dari parameter URL maupun `req.body` yang dapat dimanipulasi klien, melainkan diekstrak secara eksklusif dari *payload* JWT terverifikasi yang disematkan ke objek `req.user`.
+  2. **Role-Based Access Control & Admin Approval Key (`roleMiddleware.js` & `adminKeyMiddleware.js`):** Seluruh *endpoint* administratif (verifikasi pembayaran, manajemen kamar, penghuni, dan laporan keuangan) dilindungi oleh pemeriksaan peran `ADMIN` serta validasi *Admin Approval Key* tambahan untuk aksi finansial krusial.
+  3. **Ownership Scoping pada Level Query Database:** Pada *endpoint* yang dapat diakses penghuni (`/api/tagihan`, `/api/komplain`, `/api/notifikasi/penghuni`), *service layer* selalu mengunci filter pencarian dengan `userId: req.user.id`. Permintaan akses terhadap ID milik penghuni lain otomatis tertolak dengan HTTP `403 Forbidden` atau `404 Not Found` tanpa membocorkan eksistensi data tersebut.
+
+### 9.3 Pemisahan Lapisan (*Domain-Driven Design* / *Layered Architecture*)
+* **Studi Kasus Evaluasi:** Bagaimana alur pemisahan tanggung jawab antara lapisan *Presentation*, *Application*, *Domain*, dan *Infrastructure* pada struktur `backend/src/`, dan seberapa besar dampak perubahan kode apabila ORM Prisma diganti dengan *query builder* lain (seperti Drizzle atau Raw SQL)?
+* **Solusi Arsitektur:**
+  * **Presentation Layer (`presentation/routes`, `controllers`, `middlewares`):** Menangani protokol HTTP, ekstraksi parameter, validasi *middleware*, serta pemformatan respons standar (`response.js` dan `httpError.js`). *Controller* **tidak mengimpor** instans `prisma` secara langsung.
+  * **Application Layer (`application/auth`, `master`, `payment`, `reporting`, `notification`):** Mengorkestrasi alur kasus penggunaan (*use-case*) bisnis seperti perhitungan rekap laporan dan alur verifikasi tagihan.
+  * **Domain Layer (`domain/payment`, `domain/shared/userPolicy.js`):** Memuat aturan kebijakan inti (*domain invariants*) seperti validasi kelayakan pengguna dan aturan transisi status yang bebas dari ketergantungan *framework* eksternal.
+  * **Infrastructure Layer (`infrastructure/database/prisma.js`, `security/jwtService.js`, `storage/supabaseStorage.js`):** Mengenkapsulasi komunikasi ke PostgreSQL, signing JWT, dan unggah berkas ke Supabase Storage. Apabila ORM diganti di masa depan, modifikasi terisolasi pada lapisan *Infrastructure / Repository* tanpa merombak validasi rute di *Presentation* maupun logika bisnis di *Application/Domain*.
+
+### 9.4 Performa Query & Pencegahan *N+1 Problem* pada Dashboard & Laporan
+* **Studi Kasus Evaluasi:** Bagaimana strategi *query* pada `/api/dashboard/summary` dan `/api/laporan` menghindari *N+1 query problem* serta mencegah lonjakan konsumsi memori Node.js saat data `TransaksiKeuangan` dan `Tagihan` bertambah besar?
+* **Solusi Arsitektur:**
+  1. **Database-Level Aggregation (`aggregate` & `groupBy`):** Kalkulasi total pemasukan, total pengeluaran, maupun distribusi status tagihan dan okupansi kamar tidak ditarik seluruhnya ke memori Node.js untuk dihitung memakai `.reduce()` / `.filter()`, melainkan dieksekusi langsung di mesin PostgreSQL menggunakan `prisma.transaksiKeuangan.aggregate({ _sum: ... })` dan `prisma.tagihan.groupBy(...)`.
+  2. **Relational Eager Loading (`include` / `select`) & Parallel Execution (`Promise.all`):** Data relasional (seperti tagihan beserta profil penghuni dan nomor kamar) dimuat dalam satu kueri SQL teroptimasi untuk mencegah *looping query* (*N+1*), sementara metrik independen pada ringkasan dashboard dijalankan secara paralel menggunakan `Promise.all([...])` guna memangkas latensi respons, disertai *pagination* (`skip` dan `take`) untuk daftar transaksi panjang.
+
+### 9.5 Arsitektur *Upload* Bukti Pembayaran & Mitigasi *Ephemeral Filesystem*
+* **Studi Kasus Evaluasi:** Platform *cloud container* seperti Railway memiliki *filesystem* lokal yang bersifat *ephemeral* (file di disk lokal hilang setiap kali container *restart* atau *redeploy*). Bagaimana arsitektur unggah bukti pembayaran dan foto profil KostKu menjamin persistensi berkas?
+* **Solusi Arsitektur:**
+  * Backend dikonfigurasi dengan batas *payload* (`express.json({ limit: '5mb' })`) serta validasi ketat pada tipe MIME gambar dan ukuran maksimal **2 MB/file** (maksimal 5 gambar per tagihan).
+  * Berkas gambar tidak disimpan ke disk lokal server Railway, melainkan diteruskan melalui modul `infrastructure/storage/supabaseStorage.js` menuju **Supabase Storage** (*persistent object storage*). Database PostgreSQL hanya menyimpan URL referensi berkas tersebut di kolom array bukti pembayaran pada `Tagihan` dan `avatarUrl` pada `User`, sehingga container backend tetap 100% *stateless* dan berkas aman dari kehilangan saat *redeploy*.
+
+### 9.6 Desain Skema Database & Integritas Historis Data Keuangan
+* **Studi Kasus Evaluasi:** Jika penghuni A menempati Kamar 101 dengan tarif Rp1.500.000/bulan selama 6 bulan, lalu pada bulan ke-7 ia *checkout* dan pemilik kos menaikkan tarif Kamar 101 menjadi Rp1.750.000/bulan untuk penghuni baru B, bagaimana skema database menjaga agar riwayat tagihan dan laporan pemasukan 6 bulan pertama tidak ikut berubah?
+* **Solusi Arsitektur:**
+  1. **Controlled Denormalization (*Price Snapshot*):** Tabel `Tagihan`, `DetailTagihan`, dan `TransaksiKeuangan` menyimpan salinan nominal (*snapshot*) harga yang berlaku pada saat tagihan diterbitkan/dibayar, bukan bergantung secara dinamis pada kolom harga terkini di tabel `Kamar`. Kenaikan tarif kamar di masa depan hanya memengaruhi tagihan baru setelah perubahan tarif dilakukan.
+  2. **Lifecycle Status & Soft-Deactivation (`User` & `Kamar`):** Ketika penghuni *checkout*, catatan `User` tidak dihapus secara fisik (*hard delete*) agar integritas referensial (*foreign key*) dengan `Tagihan`, `LogTagihan`, `TransaksiKeuangan`, dan `Komplain` tetap utuh. Sistem memperbarui status hunian pengguna dan mengurangi nilai keterisian kamar (`kamar.terisi`) sehingga kamar kembali tersedia bagi penghuni baru tanpa menghapus jejak audit penghuni lama.
+
+### 9.7 Keamanan HTTP, *Rate Limiting*, dan Manajemen Error Terpusat
+* **Studi Kasus Evaluasi:** Bagaimana *backend* melindungi *endpoint* publik (`/api/auth/login`) dari serangan *brute-force* serta memastikan `errorHandler` menerjemahkan galat Prisma tanpa membocorkan *stack trace* atau struktur skema database di *production*?
+* **Solusi Arsitektur:**
+  * **Security Headers & Multi-Layer Brute-Force Protection:** Middleware `helmet()` mengamankan header respons HTTP, dipadukan dengan `rateLimitMiddleware.js` untuk membatasi frekuensi permintaan per IP serta atribut `failedLoginAttempts`, `lockedUntil`, dan `isBlocked` pada model `User` untuk mengunci sementara akun yang mengalami percobaan masuk gagal berulang kali.
+  * **Centralized Error Mapping (`errorHandler.js` & `httpError.js`):** Seluruh pengecualian *asynchronous* diteruskan ke `errorHandler` terpusat yang memetakan kode galat database (seperti duplikasi data unik menjadi HTTP `409 Conflict` dan data tidak ditemukan menjadi HTTP `404 Not Found`) ke format JSON terstandar, serta menyembunyikan rincian `err.stack` maupun pesan mentah SQL saat berjalan pada lingkungan `production`.
+
+### 9.8 Siklus Hidup Tagihan & Pemulihan Bukti Bayar Ditolak (`DITOLAK`)
+* **Studi Kasus Evaluasi:** Bagaimana sistem mencegah pembuatan tagihan ganda untuk periode yang sama serta memulihkan alur pembayaran apabila bukti transfer penghuni ditolak oleh pemilik kos?
+* **Solusi Arsitektur:**
+  * **Period Uniqueness Guard:** Penerbitan tagihan memvalidasi kombinasi identitas penghuni dan periode penagihan sehingga satu penghuni tidak dapat memiliki dua tagihan aktif untuk bulan/tahun yang sama.
+  * **In-Place Recovery State Machine:** Ketika pemilik menolak bukti pembayaran, sistem memperbarui baris `Tagihan` yang sama dari `MENUNGGU_VERIFIKASI` menjadi `DITOLAK` (disertai catatan penolakan di `LogTagihan` dan notifikasi ke penghuni) **tanpa** menerbitkan ID tagihan baru. Antarmuka penghuni kembali membuka akses unggah bukti pada tagihan tersebut; setelah bukti baru diunggah, status kembali menjadi `MENUNGGU_VERIFIKASI` dalam satu siklus audit tagihan yang utuh.
+
+### 9.9 Manajemen Siklus Hidup Token & Pencabutan Sesi Instan (*Token Revocation*)
+* **Studi Kasus Evaluasi:** Pada arsitektur terpisah antara Vercel (`https://kosku-seven-chi.vercel.app`) dan Railway (`up.railway.app`), bagaimana mekanisme penyimpanan token menangani risiko XSS/CSRF dan mencabut akses secara instan apabila akun penghuni diblokir atau *checkout* sebelum masa berlaku JWT habis?
+* **Solusi Arsitektur:**
+  * **Bearer Token & Session Idle Timeout:** Autentikasi menggunakan header `Authorization: Bearer <token>` (yang menghindari hambatan pembatasan *third-party cookie* lintas domain serta kebal terhadap serangan CSRF bawaan *cookie*), dilengkapi mekanisme *session idle timeout* (15–30 menit) di sisi klien dan sanitasi *input* ketat untuk memitigasi risiko XSS.
+  * **Stateful Account Status Check:** Pada setiap permintaan terproteksi, `authMiddleware.js` dan `userPolicy.js` memverifikasi status terkini pengguna (`isBlocked` / status aktif hunian) berdasarkan `userId` dari JWT yang terdekripsi. Apabila akun telah dinonaktifkan atau diblokir oleh pemilik kos, akses langsung ditolak seketika tanpa menunggu waktu kedaluwarsa (`exp`) token berakhir.
+
+### 9.10 Strategi Pengujian & Skenario Uji Negatif (*Negative Test Case*)
+* **Studi Kasus Evaluasi:** Bagaimana pengujian memvalidasi ketahanan aturan bisnis dan konsistensi data lintas lapisan API?
+* **Solusi Arsitektur:**
+  * Pengujian mencakup validasi skema dan logika domain pada *service layer*, pengujian integrasi *endpoint* API menggunakan skrip pengujian beban/integrasi (`backend/scripts/loadTest.js`), serta verifikasi skenario negatif kritis—seperti simulasi percobaan verifikasi ganda secara bersamaan pada satu tagihan, unggah berkas melebihi batas kuota 5 file atau >2 MB, akses lintas peran (`PENGHUNI` memanggil rute `ADMIN`), dan validasi sinkronisasi angka agregasi dashboard terhadap total baris data aktual di PostgreSQL.
+
+### 9.11 Observability, *Health Monitoring*, & Manajemen *Connection Pool* Database
+* **Studi Kasus Evaluasi:** Bagaimana *backend* memastikan kesiapan layanan di lingkungan *cloud* (Railway + Neon PostgreSQL) dan mencegah habisnya *connection pool* database (*connection pool exhaustion*)?
+* **Solusi Arsitektur:**
+  * **Health Monitoring (`GET /api/health`):** Menyediakan *endpoint* pemantauan status layanan (*liveness/readiness probe*) bagi infrastruktur *cloud* untuk memastikan proses Express aktif merespons permintaan dan siap menerima lalu lintas dari *frontend* Vercel dengan konfigurasi CORS (`FRONTEND_URL`) yang tervalidasi ketat.
+  * **Singleton Prisma Client (`infrastructure/database/prisma.js`):** Instansiasi `PrismaClient` dikelola menggunakan pola *Singleton* agar seluruh modul *application* dan *controller* berbagi satu *connection pool* terpusat, mencegah pembukaan koneksi berulang yang dapat memicu galat *too many clients* pada layanan serverless PostgreSQL (Neon).
