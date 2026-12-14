@@ -8,4 +8,5 @@
                      "Bayar kos jadi gampang, pantau kos jadi tenang."
 ```
 
-> **Open file [`laporan_proyek_akhir_kostku.md`](./laporan_proyek_akhir_kostku.md) untuk melihat keseluruhan.**
+> **Laporan Proyek Akhir:** Buka [`laporan_proyek_akhir_kostku.md`](./laporan_proyek_akhir_kostku.md) untuk melihat dokumentasi lengkap.  
+> **Live Demo Aplikasi:** Kunjungi [Aplikasi Web KostKu](https://kosku-seven-chi.vercel.app/) untuk mengakses website secara langsung.
