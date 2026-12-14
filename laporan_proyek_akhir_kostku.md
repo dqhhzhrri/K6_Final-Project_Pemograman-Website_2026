@@ -16,7 +16,7 @@ Proyek ini dikembangkan secara kolaboratif dengan pembagian tugas yang terstrukt
 | 2 | **Mey Rosalina** | 5027241004 | [@meyrosa](https://github.com/meyrosa) | Pengembangan frontend untuk Landing Page, Login, dan seluruh modul Penghuni: dashboard tagihan, alur pembayaran multi-metode (QRIS, transfer, e-wallet, tunai) dengan upload bukti, penanganan pembayaran ditolak dengan fitur upload ulang, notifikasi, riwayat, profil, dan komplain. |
 | 3 | **Farrel Arteya Kumara** | 5027251020 | [@FarrelKumara15](https://github.com/FarrelKumara15) | Pengembangan Frontend (Halaman Daftar, Detail Tagihan, dan Formulir Aksi) |
 | 4 | **Sean Arthur Tamajaya** | 5027251050 | [@minecraftsean321-ops](https://github.com/minecraftsean321-ops) | Pengembangan Dashboard Monitoring & UI/UX Styling (Tailwind CSS) |
-| 5 | **D'Qhaizhar Ari Dhiaulhaq** | 5027251083 | [@dqhhzhrri](https://github.com/dqhhzhrri) | Merancang ide produk, ERD, dan flowchart sistem; mengimplementasikan fitur pembayaran QRIS statis di frontend; serta menyusun dek presentasi proyek. |
+| 5 | **D'Qhaizhar Ari Dhiaulhaq** | 5027251083 | [@dqhhzhrri](https://github.com/dqhhzhrri) | Merancang ide produk, Diagram ERD, dan flowchart sistem; mengimplementasikan fitur pembayaran QRIS statis di frontend; serta menyusun dek presentasi proyek. |
 
 ---
 
