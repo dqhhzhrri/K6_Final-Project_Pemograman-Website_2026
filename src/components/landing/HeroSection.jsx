@@ -26,10 +26,28 @@ export default function HeroSection() {
           </div>
         </div>
 
-        {/* TODO: ganti placeholdernya pake <img src="/assets/..." alt="..." /> */}
-        <div className="lp-hero-visual" aria-hidden="true">
-          <div className="img-placeholder tall">Gambar</div>
-          <div className="img-placeholder">Gambar</div>
+        <div className="lp-hero-visual">
+          <div className="phone-mockup">
+            <div className="phone-notch" />
+            <img
+              src="/assets/hero-1.png"
+              alt="Tampilan Tagihan Penghuni KostKu"
+              className="phone-screen"
+            />
+            {/* Badge melayang biar hidup */}
+            <div className="floating-badge">
+              <span className="badge-dot" />
+              QRIS & Transfer Instan
+            </div>
+          </div>
+
+          {/* Kotak kanan untuk gambar ke-2 (misal screenshot dashboard owner) */}
+          <div className="card-mockup">
+            <img
+              src="/assets/herp-2.png"
+              alt="Konfirmasi Pembayaran Pemilik Kos"
+            />
+          </div>
         </div>
       </div>
     </section>
