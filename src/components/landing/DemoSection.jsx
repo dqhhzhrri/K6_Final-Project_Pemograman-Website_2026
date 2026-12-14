@@ -26,18 +26,18 @@ export default function DemoSection() {
 
         <div className="demo-frame">
           {DEMO_VIDEO_SRC ? (
-            <video
-              ref={videoRef}
-              src={DEMO_VIDEO_SRC}
-              muted
-              loop
-              playsInline
-              controls
-              preload="metadata"
-            />
-          ) : (
-            <span className="demo-empty">Video demo akan tampil di sini</span>
-          )}
+          <video
+            ref={videoRef}
+            src={DEMO_VIDEO_SRC}
+            muted
+            loop
+            playsInline
+            controls
+            preload="metadata"
+          />
+        ) : (
+          <span className="demo-empty">Video demo akan tampil di sini</span>
+        )}
         </div>
       </div>
     </section>

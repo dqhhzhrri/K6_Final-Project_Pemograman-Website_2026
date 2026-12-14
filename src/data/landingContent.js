@@ -6,7 +6,7 @@ export function waLink(message) {
 }
 
 // Taruh video di public/assets/demo.mp4 lalu isi: '/assets/demo.mp4'
-export const DEMO_VIDEO_SRC = '';
+export const DEMO_VIDEO_SRC = '/Video_demo.mp4';
 
 export const NAV_LINKS = [
   { label: 'Home', href: '#home' },
