@@ -730,3 +730,12 @@ html:has(.landing-page) { scroll-behavior: smooth; }
     transform: none !important;
   }
 }
+
+.lp-logo-img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  border-radius: 8px;
+  display: block;
+  flex-shrink: 0;
+}

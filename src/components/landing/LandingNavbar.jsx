@@ -17,8 +17,12 @@ export default function LandingNavbar() {
     <header className={`lp-nav ${scrolled ? 'scrolled' : ''}`}>
       <div className="lp-nav-inner">
         <a href="#home" className="lp-logo">
-          <span className="lp-logo-mark">K</span>
-          KostKu
+          <img
+            src="/assets/logo.png"
+            alt="Logo KostKu"
+            className="lp-logo-img"
+          />
+          <span>KostKu</span>
         </a>
 
         <nav className={`lp-links ${open ? 'open' : ''}`} aria-label="Navigasi utama">

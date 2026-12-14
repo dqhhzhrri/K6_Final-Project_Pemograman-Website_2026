@@ -8,8 +8,12 @@ export default function LandingFooter() {
         <div className="footer-grid">
           <div>
             <div className="lp-logo">
-              <span className="lp-logo-mark lp-logo-mark--light">K</span>
-              KostKu
+              <img
+                src="/assets/logo.png"
+                alt="Logo KostKu"
+                className="lp-logo-img lp-logo-img--light"
+              />
+              <span>KostKu</span>
             </div>
             <p className="footer-tag">Bayar kos jadi gampang, pantau kos jadi tenang.</p>
           </div>
