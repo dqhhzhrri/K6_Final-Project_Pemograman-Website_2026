@@ -27,26 +27,46 @@ export default function HeroSection() {
         </div>
 
         <div className="lp-hero-visual">
+          {/* Mockup HP Penghuni */}
           <div className="phone-mockup">
             <div className="phone-notch" />
             <img
-              src="public/assets/hero-1.png"
+              src="/assets/tenant-mobile.png"
               alt="Tampilan Tagihan Penghuni KostKu"
               className="phone-screen"
             />
-            {/* Badge melayang biar hidup */}
             <div className="floating-badge">
               <span className="badge-dot" />
-              QRIS & Transfer Instan
+              QRIS &amp; Transfer Instan
             </div>
           </div>
 
-          {/* Kotak kanan untuk gambar ke-2 (misal screenshot dashboard owner) */}
-          <div className="card-mockup">
-            <img
-              src="public/assets/hero-2.png"
-              alt="Konfirmasi Pembayaran Pemilik Kos"
-            />
+          {/* Kartu Ringkasan Pemilik Kos */}
+          <div className="hero-summary-card">
+            <div className="hero-summary-head">
+              <span>Status Bulan Ini</span>
+              <span className="hero-summary-pill">90% Lunas</span>
+            </div>
+
+            <div className="hero-summary-amount">
+              <strong>Rp 17.100.000</strong>
+              <span>9 dari 10 kamar terbayar</span>
+            </div>
+
+            <div className="hero-summary-list">
+              <div className="hero-summary-row">
+                <strong>Kamar A-01</strong>
+                <span className="status-ok">✓ Dikonfirmasi</span>
+              </div>
+              <div className="hero-summary-row">
+                <strong>Kamar A-02</strong>
+                <span className="status-ok">✓ Dikonfirmasi</span>
+              </div>
+              <div className="hero-summary-row">
+                <strong>Kamar B-01</strong>
+                <span className="status-wait">Menunggu</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
