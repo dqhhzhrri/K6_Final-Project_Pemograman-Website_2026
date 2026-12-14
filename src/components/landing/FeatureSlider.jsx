@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SLIDES, SLIDE_MS } from '../../data/landingContent';
+import SliderVisuals from './SliderVisuals';
 
 export default function FeatureSlider() {
   const [index, setIndex] = useState(0);
@@ -24,9 +25,9 @@ export default function FeatureSlider() {
                 Selengkapnya
               </a>
             </div>
-            {/* TODO: ganti placeholder dengan gambar tiap slide */}
+
             <div className="slide-visual" aria-hidden="true">
-              <div className="img-placeholder">Gambar</div>
+              <SliderVisuals index={index} />
             </div>
           </div>
 
