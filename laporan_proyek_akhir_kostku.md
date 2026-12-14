@@ -15,7 +15,7 @@ Proyek ini dikembangkan secara kolaboratif dengan pembagian tugas yang terstrukt
 | 1 | **George David Nebore** | 5027221043 | [@daveyurbae](https://github.com/daveyurbae) | Perancangan Database, ERD, Master Data & Reporting API (Backend Dev 1) |
 | 2 | **Mey Rosalina** | 5027241004 | [@meyrosa](https://github.com/meyrosa) | Pengembangan frontend untuk Landing Page, Login, dan seluruh modul Penghuni: dashboard tagihan, alur pembayaran multi-metode (QRIS, transfer, e-wallet, tunai) dengan upload bukti, penanganan pembayaran ditolak dengan fitur upload ulang, notifikasi, riwayat, profil, dan komplain. |
 | 3 | **Farrel Arteya Kumara** | 5027251020 | [@FarrelKumara15](https://github.com/FarrelKumara15) | Pengembangan Frontend (Halaman Daftar, Detail Tagihan, dan Formulir Aksi) |
-| 4 | **Sean Arthur Tamajaya** | 5027251050 | [@minecraftsean321-ops](https://github.com/minecraftsean321-ops) | Pengembangan Dashboard Monitoring & UI/UX Styling (Tailwind CSS) |
+| 4 | **Sean Arthur Tamajaya** | 5027251050 | [@minecraftsean321-ops](https://github.com/minecraftsean321-ops) | Mendesain tampilan dan mengembangkan frontend untuk Owner page yang berisi Dashboard page, Keuangan page, Verifikasi page dan Komplain page. Membuat fitur yang berkaitan dengan Owner page seperti tambah pengguna, tambah kamar, catat pemasukan/pengeluaran, tagihan manual dll. Pengerjaan ada di file /pages/owner, /components/owner, /layouts/OwnerLayout.jsx |
 | 5 | **D'Qhaizhar Ari Dhiaulhaq** | 5027251083 | [@dqhhzhrri](https://github.com/dqhhzhrri) | Merancang ide produk, Diagram ERD, dan flowchart sistem; mengimplementasikan fitur pembayaran QRIS statis di frontend; serta menyusun dek presentasi proyek. |
 
 ---
