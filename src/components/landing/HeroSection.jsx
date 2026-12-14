@@ -27,7 +27,7 @@ export default function HeroSection() {
         </div>
 
         <div className="lp-hero-visual">
-          {/* Mockup HP Penghuni */}
+          {/* 1. Mockup HP Penghuni (Diperbesar) */}
           <div className="phone-mockup">
             <div className="phone-notch" />
             <img
@@ -41,12 +41,17 @@ export default function HeroSection() {
             </div>
           </div>
 
-          {/* Kartu Gambar ke-2 */}
-          <div className="hero-summary-card" style={{ padding: 0, overflow: 'hidden' }}>
+          {/* 2. Mockup Browser Desktop (Di Bawah / Belakang HP) */}
+          <div className="desktop-mockup">
+            <div className="desktop-bar">
+              <span className="dot red" />
+              <span className="dot yellow" />
+              <span className="dot green" />
+            </div>
             <img
               src="/assets/hero-2.png"
               alt="Tampilan Dashboard Pemilik KostKu"
-              style={{ width: '100%', display: 'block', objectFit: 'cover' }}
+              className="desktop-screen"
             />
           </div>
         </div>
