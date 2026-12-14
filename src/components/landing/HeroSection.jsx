@@ -30,7 +30,7 @@ export default function HeroSection() {
           <div className="phone-mockup">
             <div className="phone-notch" />
             <img
-              src="/assets/hero-1.png"
+              src="public/assets/hero-1.png"
               alt="Tampilan Tagihan Penghuni KostKu"
               className="phone-screen"
             />
@@ -44,7 +44,7 @@ export default function HeroSection() {
           {/* Kotak kanan untuk gambar ke-2 (misal screenshot dashboard owner) */}
           <div className="card-mockup">
             <img
-              src="/assets/herp-2.png"
+              src="public/assets/hero-2.png"
               alt="Konfirmasi Pembayaran Pemilik Kos"
             />
           </div>
