@@ -31,7 +31,7 @@ export default function HeroSection() {
           <div className="phone-mockup">
             <div className="phone-notch" />
             <img
-              src="/assets/tenant-mobile.png"
+              src="/assets/hero-1.png"
               alt="Tampilan Tagihan Penghuni KostKu"
               className="phone-screen"
             />
@@ -41,32 +41,13 @@ export default function HeroSection() {
             </div>
           </div>
 
-          {/* Kartu Ringkasan Pemilik Kos */}
-          <div className="hero-summary-card">
-            <div className="hero-summary-head">
-              <span>Status Bulan Ini</span>
-              <span className="hero-summary-pill">90% Lunas</span>
-            </div>
-
-            <div className="hero-summary-amount">
-              <strong>Rp 17.100.000</strong>
-              <span>9 dari 10 kamar terbayar</span>
-            </div>
-
-            <div className="hero-summary-list">
-              <div className="hero-summary-row">
-                <strong>Kamar A-01</strong>
-                <span className="status-ok">✓ Dikonfirmasi</span>
-              </div>
-              <div className="hero-summary-row">
-                <strong>Kamar A-02</strong>
-                <span className="status-ok">✓ Dikonfirmasi</span>
-              </div>
-              <div className="hero-summary-row">
-                <strong>Kamar B-01</strong>
-                <span className="status-wait">Menunggu</span>
-              </div>
-            </div>
+          {/* Kartu Gambar ke-2 */}
+          <div className="hero-summary-card" style={{ padding: 0, overflow: 'hidden' }}>
+            <img
+              src="/assets/hero-2.png"
+              alt="Tampilan Dashboard Pemilik KostKu"
+              style={{ width: '100%', display: 'block', objectFit: 'cover' }}
+            />
           </div>
         </div>
       </div>
