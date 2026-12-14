@@ -352,14 +352,14 @@ Pengujian dilakukan untuk memvalidasi fungsionalitas utama (*positive case*), pe
 
   ![Image](docs/ss-detail4.png)
   
-* **Pengujian Positive Case (`docs/test-positive.png`):** Alur lengkap dari pembuatan tagihan, pembayaran via QRIS/unggah bukti, hingga verifikasi lunas oleh pemilik kos dan pencatatan ke transaksi keuangan.
-  ![Image](docs/test-positive.png)
+- **Video Demo Pengujian Sistem End-to-End (`public/Video_demo.mp4`):**
+  * **Pengujian Positive Case:** Alur lengkap dari pembuatan tagihan, pembayaran via QRIS/unggah bukti, hingga verifikasi lunas oleh pemilik kos dan pencatatan ke transaksi keuangan.
+  * **Pengujian Negative Case:** Validasi penolakan sistem saat mengunggah lebih dari 5 gambar/ukuran berlebih, verifikasi tagihan yang belum dibayar, atau percobaan verifikasi ganda (*double submit*).
+  * **Kesesuaian Data Dashboard dengan Database:** Verifikasi bahwa angka agregasi pada dashboard selalu akurat dan sinkron dengan seluruh record di PostgreSQL lintas halaman paginasi.
 
-* **Pengujian Negative Case (`docs/test-negative.png`):** Validasi penolakan sistem saat mengunggah lebih dari 5 gambar/ukuran berlebih, verifikasi tagihan yang belum dibayar, atau percobaan verifikasi ganda (*double submit*).
-  ![Image](docs/test-negative.png)
+  <video src="https://github.com/dqhhzhrri/K6_Final-Project_Pemograman-Website_2026/raw/main/public/Video_demo.mp4" controls="controls" style="max-width: 100%;"></video>
 
-* **Kesesuaian Data Dashboard dengan Database (`docs/test-dashboard.png`):** Verifikasi bahwa angka agregasi pada dashboard selalu akurat dan sinkron dengan seluruh record di PostgreSQL lintas halaman paginasi.
-  ![Image](docs/test-dashboard.png)
+  ▶️ [Tonton Video Demo Pengujian (`public/Video_demo.mp4`)](public/Video_demo.mp4)
 
 
 ## 9. Kajian Teknis & Evaluasi Arsitektur Backend
